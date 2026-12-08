@@ -12,10 +12,14 @@ struct TemplateEditorView: View {
                 Section("Name") {
                     TextField("e.g. Push Day", text: $template.name)
                 }
+                .listRowBackground(Theme.card)
                 Section("Exercises") {
                     ForEach($template.exercises) { $ex in
                         VStack(alignment: .leading) {
-                            TextField("Exercise", text: $ex.name).font(.headline)
+                            HStack(spacing: 10) {
+                                IconBadge(icon: .barbell, size: 32)
+                                TextField("Exercise", text: $ex.name).font(.headline)
+                            }
                             Stepper("Sets: \(ex.targetSets)", value: $ex.targetSets, in: 1...20)
                             Stepper("Reps: \(ex.targetReps)", value: $ex.targetReps, in: 1...100)
                             HStack {
@@ -30,10 +34,15 @@ struct TemplateEditorView: View {
                     .onDelete { template.exercises.remove(atOffsets: $0) }
                     .onMove { template.exercises.move(fromOffsets: $0, toOffset: $1) }
                     Button { template.exercises.append(TemplateExercise(name: "")) } label: {
-                        Label("Add Exercise", systemImage: "plus.circle")
+                        HStack(spacing: 8) {
+                            IconView(.plus, size: 16)
+                            Text("Add Exercise")
+                        }
                     }
                 }
+                .listRowBackground(Theme.card)
             }
+            .screenBackground()
             .navigationTitle(template.name.isEmpty ? "New Template" : template.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -49,6 +58,7 @@ struct TemplateEditorView: View {
                 }
             }
         }
+        .tint(Theme.accent)
     }
 
     private func weightBinding(_ ex: Binding<TemplateExercise>) -> Binding<Double> {

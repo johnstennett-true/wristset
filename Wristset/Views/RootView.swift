@@ -1,14 +1,40 @@
 import SwiftUI
+import UIKit
+
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+
+    private var style: UIUserInterfaceStyle {
+        switch self {
+        case .system: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    /// Set on the window so open sheets and full-screen covers change too.
+    func apply() {
+        for scene in UIApplication.shared.connectedScenes {
+            (scene as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style }
+        }
+    }
+}
 
 struct RootView: View {
+    @AppStorage("appearance") private var appearance = Appearance.system
+
     var body: some View {
         TabView {
             WorkoutsView()
-                .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
+                .tabItem { Label { Text("Workouts") } icon: { Icon.barbellFill.image } }
             HistoryView()
-                .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
+                .tabItem { Label { Text("History") } icon: { Icon.history.image } }
             SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { Label { Text("Settings") } icon: { Icon.gear.image } }
         }
+        .tint(Theme.accent)
+        .onAppear { appearance.apply() }
+        .onChange(of: appearance) { _, new in new.apply() }
     }
 }

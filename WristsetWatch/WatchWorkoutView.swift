@@ -27,52 +27,79 @@ struct WatchWorkoutView: View {
         ScrollView {
             VStack(spacing: 8) {
                 Text(current.name).font(.headline).multilineTextAlignment(.center)
-                HStack {
+                HStack(spacing: 8) {
                     Text("Set \(setsDone + 1)/\(current.targetSets)")
                     if manager.heartRate > 0 {
-                        Label("\(Int(manager.heartRate))", systemImage: "heart.fill").foregroundStyle(.red)
+                        HStack(spacing: 3) {
+                            IconView(.heartbeat, size: 14)
+                            Text("\(Int(manager.heartRate))")
+                        }
+                        .foregroundStyle(.pink)
                     }
                 }
                 .font(.caption2).foregroundStyle(.secondary)
 
                 // Turn the Digital Crown to change weight.
                 Text("\(weight, specifier: "%g") \(store.unit.rawValue)")
-                    .font(.title2.bold().monospacedDigit())
-                    .foregroundStyle(.green)
+                    .font(.system(.title, design: .rounded).bold().monospacedDigit())
+                    .foregroundStyle(Theme.ember)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .focusable()
                     .digitalCrownRotation($weight, from: 0, through: 1000, by: store.unit.step,
                                           sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
 
                 HStack {
-                    Button { reps = max(1, reps - 1) } label: { Image(systemName: "minus") }
+                    Button { reps = max(1, reps - 1) } label: { IconView(.minus, size: 16) }
+                        .accessibilityLabel("Fewer reps")
                     Text("\(reps) reps").frame(minWidth: 60).monospacedDigit()
-                    Button { reps = min(100, reps + 1) } label: { Image(systemName: "plus") }
+                    Button { reps = min(100, reps + 1) } label: { IconView(.plus, size: 16) }
+                        .accessibilityLabel("More reps")
                 }
                 .buttonStyle(.bordered)
 
                 Button(action: logSet) {
-                    Label("Log Set", systemImage: "checkmark").frame(maxWidth: .infinity)
+                    HStack(spacing: 6) {
+                        IconView(.check, size: 16)
+                        Text("Log Set").font(.headline)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Theme.ember, in: Capsule())
                 }
-                .tint(.green).buttonStyle(.borderedProminent)
+                .buttonStyle(.plain)
 
                 if let restEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         if restEnd > ctx.date {
-                            Text(timerInterval: ctx.date...restEnd, countsDown: true)
-                                .font(.title3.monospacedDigit()).foregroundStyle(.orange)
+                            VStack(spacing: 4) {
+                                HStack(spacing: 6) {
+                                    IconView(.timer, size: 20)
+                                    Text(timerInterval: ctx.date...restEnd, countsDown: true)
+                                        .font(.system(.title3, design: .rounded).monospacedDigit())
+                                }
+                                ProgressView(value: min(1, restEnd.timeIntervalSince(ctx.date) / restSeconds))
+                            }
+                            .foregroundStyle(Theme.accent)
+                            .tint(Theme.accent)
                         }
                     }
                 }
 
                 HStack {
-                    Button { move(-1) } label: { Image(systemName: "chevron.left") }.disabled(index == 0)
-                    Button { move(1) } label: { Image(systemName: "chevron.right") }.disabled(index == exercises.count - 1)
+                    Button { move(-1) } label: { IconView(.previous, size: 16) }
+                        .disabled(index == 0).accessibilityLabel("Previous exercise")
+                    Button { move(1) } label: { IconView(.next, size: 16) }
+                        .disabled(index == exercises.count - 1).accessibilityLabel("Next exercise")
                 }
                 .buttonStyle(.bordered)
 
-                Button("Undo Last Set") { manager.removeLastSet(exercise: current.name) }
-                    .font(.footnote).disabled(setsDone == 0)
-                Button("Finish Workout", role: .destructive) { confirmFinish = true }
+                Button { manager.removeLastSet(exercise: current.name) } label: {
+                    HStack(spacing: 6) { IconView(.undo, size: 14); Text("Undo Last Set") }
+                }
+                .font(.footnote).disabled(setsDone == 0)
+                Button(role: .destructive) { confirmFinish = true } label: {
+                    HStack(spacing: 6) { IconView(.flag, size: 16); Text("Finish Workout") }
+                }
             }
         }
         .navigationBarBackButtonHidden()

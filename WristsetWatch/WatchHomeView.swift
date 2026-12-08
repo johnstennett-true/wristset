@@ -13,21 +13,37 @@ struct WatchHomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(store.templates) { t in
-                    Button(t.name) { selected = t }
+                Button { selected = quickWorkout } label: {
+                    HStack(spacing: 8) {
+                        IconView(.lightning, size: 22)
+                        Text("Quick Workout").font(.headline)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
-                Button { selected = quickWorkout } label: { Label("Quick Workout", systemImage: "bolt.fill") }
-                    .tint(.orange)
+                .listRowBackground(Theme.ember.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+
+                ForEach(store.templates) { t in
+                    Button { selected = t } label: {
+                        HStack(spacing: 8) {
+                            IconBadge(icon: .barbell, size: 32)
+                            VStack(alignment: .leading) {
+                                Text(t.name).font(.headline).lineLimit(2)
+                                Text("\(t.exercises.count) exercises").font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 if store.templates.isEmpty {
                     Text("Create templates on your iPhone — they sync here automatically.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Workouts")
+            .navigationTitle("Wristset")
             .fullScreenCover(item: $selected) { t in
                 WatchWorkoutView(template: t)
             }
             .task { try? await HealthKitManager.shared.requestAuthorization() }
         }
+        .tint(Theme.accent)
     }
 }
