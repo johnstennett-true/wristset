@@ -1,13 +1,12 @@
 import SwiftUI
 
 @main
-struct WorkoutLoggerApp: App {
+struct WristsetWatchApp: App {
     @StateObject private var store = WorkoutStore()
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(store)
+            WatchHomeView().environmentObject(store)
         }
     }
 }

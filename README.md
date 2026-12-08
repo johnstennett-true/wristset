@@ -1,4 +1,4 @@
-# Workout Logger (iPhone + Apple Watch)
+# Wristset (iPhone + Apple Watch)
 
 SwiftUI iOS 17+ app with a watchOS 10+ companion. Create workout templates, log sets on iPhone or
 wrist-only on Apple Watch, and write workouts to Apple Health.
@@ -7,8 +7,8 @@ wrist-only on Apple Watch, and write workouts to Apple Health.
 1. `brew install xcodegen`
 2. Edit `project.yml`: set `DEVELOPMENT_TEAM` and change `com.example` bundle IDs
    (the watch ID must stay `<iOS ID>.watchkitapp`; also update `WKCompanionAppBundleIdentifier`).
-3. `xcodegen generate && open WorkoutLogger.xcodeproj`
-4. Run the `WorkoutLogger` scheme on a paired iPhone + Watch (HealthKit & Watch sensors need real hardware).
+3. `xcodegen generate && open Wristset.xcodeproj`
+4. Run the `Wristset` scheme on a paired iPhone + Watch (HealthKit & Watch sensors need real hardware).
 
 ## How it works
 - **Templates** live on the iPhone and sync to the watch (WatchConnectivity application context).

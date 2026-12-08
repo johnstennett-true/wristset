@@ -1,4 +1,4 @@
-name: WorkoutLogger
+name: Wristset
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
@@ -9,49 +9,49 @@ settings:
     SWIFT_VERSION: "5.9"
     DEVELOPMENT_TEAM: ""          # <- put your Apple Team ID here
 targets:
-  WorkoutLogger:
+  Wristset:
     type: application
     platform: iOS
-    sources: [WorkoutLogger, Shared]
+    sources: [Wristset, Shared]
     dependencies:
-      - target: WorkoutLoggerWatch
+      - target: WristsetWatch
     entitlements:
-      path: WorkoutLogger/WorkoutLogger.entitlements
+      path: Wristset/Wristset.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
     info:
-      path: WorkoutLogger/Info.plist
+      path: Wristset/Info.plist
       properties:
-        CFBundleDisplayName: Workout Logger
+        CFBundleDisplayName: Wristset
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSHealthShareUsageDescription: Reads your heart rate and body weight to show alongside your workouts.
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.wristset
         TARGETED_DEVICE_FAMILY: "1"      # iPhone only
         GENERATE_INFOPLIST_FILE: NO
-  WorkoutLoggerWatch:
+  WristsetWatch:
     type: application
     platform: watchOS
-    sources: [WorkoutLoggerWatch, Shared]
+    sources: [WristsetWatch, Shared]
     entitlements:
-      path: WorkoutLoggerWatch/WorkoutLoggerWatch.entitlements
+      path: WristsetWatch/WristsetWatch.entitlements
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
     info:
-      path: WorkoutLoggerWatch/Info.plist
+      path: WristsetWatch/Info.plist
       properties:
-        CFBundleDisplayName: Workout Logger
+        CFBundleDisplayName: Wristset
         WKApplication: true
-        WKCompanionAppBundleIdentifier: com.example.workoutlogger
+        WKCompanionAppBundleIdentifier: com.example.wristset
         UIBackgroundModes: [workout-processing]
         NSHealthShareUsageDescription: Reads your heart rate during workouts.
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.wristset.watchkitapp
         GENERATE_INFOPLIST_FILE: NO
