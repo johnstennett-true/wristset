@@ -1,5 +1,7 @@
 # Wristset (iPhone + Apple Watch)
 
+Workout app for simple iOS and Apple Watch: build workouts, store them locally on device, and track over time.
+
 SwiftUI iOS 17+ app with a watchOS 10+ companion. Create workout templates, log sets on iPhone or
 wrist-only on Apple Watch, and write workouts to Apple Health.
 
