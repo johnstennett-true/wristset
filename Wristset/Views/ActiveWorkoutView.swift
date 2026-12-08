@@ -117,7 +117,7 @@ struct ActiveWorkoutView: View {
         }
         .foregroundStyle(.white)
         .padding(18)
-        .background(Theme.ember, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(Theme.cardinal, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func finish() {

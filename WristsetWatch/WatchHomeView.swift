@@ -20,7 +20,7 @@ struct WatchHomeView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
-                .listRowBackground(Theme.ember.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+                .listRowBackground(Theme.cardinal.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
 
                 ForEach(store.templates) { t in
                     Button { selected = t } label: {

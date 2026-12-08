@@ -4,7 +4,7 @@ enum Theme {
     #if os(watchOS)
     // watchOS is always dark and ignores light/dark asset variants.
     static let card = Color(white: 0.13)
-    static let accent = Color(red: 1.0, green: 0.48, blue: 0.27)
+    static let accent = Color(red: 229 / 255, green: 103 / 255, blue: 122 / 255)
     #else
     static let canvas = Color("Canvas")
     static let card = Color("Card")
@@ -12,9 +12,11 @@ enum Theme {
     #endif
     static let success = Color(red: 0.13, green: 0.75, blue: 0.45)
 
-    static let ember = LinearGradient(
-        colors: [Color(red: 1.0, green: 0.55, blue: 0.10), Color(red: 1.0, green: 0.29, blue: 0.17),
-                 Color(red: 0.91, green: 0.12, blue: 0.46)],
+    /// University of Arkansas "Razorback Red" (PMS 201).
+    static let razorbackRed = Color(red: 157 / 255, green: 34 / 255, blue: 53 / 255)
+    static let cardinal = LinearGradient(
+        colors: [Color(red: 190 / 255, green: 45 / 255, blue: 67 / 255), razorbackRed,
+                 Color(red: 92 / 255, green: 15 / 255, blue: 29 / 255)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
 }
 
@@ -59,6 +61,6 @@ struct IconBadge: View {
         IconView(icon, size: size * 0.58)
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Theme.ember, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+            .background(Theme.cardinal, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
     }
 }

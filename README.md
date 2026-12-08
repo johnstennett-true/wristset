@@ -13,7 +13,7 @@ wrist-only on Apple Watch, and write workouts to Apple Health.
 4. Run the `Wristset` scheme on a paired iPhone + Watch (HealthKit & Watch sensors need real hardware).
 
 ## Design
-Light and dark mode (Settings → Appearance). Icons are from [Phosphor](https://phosphoricons.com) (MIT); only the
+Razorback cardinal (#9D2235) theme with light and dark mode (Settings → Appearance). Icons are from [Phosphor](https://phosphoricons.com) (MIT); only the
 ones in use are copied into `Shared/Assets.xcassets`.
 
 ## How it works

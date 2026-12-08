@@ -29,7 +29,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.headline)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.ember, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Theme.cardinal, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .opacity(isEnabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
@@ -88,7 +88,7 @@ struct WeekChart: View {
             }
             Chart(days, id: \.day) { item in
                 BarMark(x: .value("Day", item.day, unit: .day), y: .value("Volume", item.volume), width: .ratio(0.55))
-                    .foregroundStyle(Theme.ember)
+                    .foregroundStyle(Theme.cardinal)
                     .cornerRadius(5)
             }
             .chartXAxis {

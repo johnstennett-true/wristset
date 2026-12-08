@@ -34,7 +34,7 @@ struct WatchWorkoutView: View {
                             IconView(.heartbeat, size: 14)
                             Text("\(Int(manager.heartRate))")
                         }
-                        .foregroundStyle(.pink)
+                        .foregroundStyle(Theme.accent)
                     }
                 }
                 .font(.caption2).foregroundStyle(.secondary)
@@ -42,7 +42,7 @@ struct WatchWorkoutView: View {
                 // Turn the Digital Crown to change weight.
                 Text("\(weight, specifier: "%g") \(store.unit.rawValue)")
                     .font(.system(.title, design: .rounded).bold().monospacedDigit())
-                    .foregroundStyle(Theme.ember)
+                    .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .focusable()
@@ -64,7 +64,7 @@ struct WatchWorkoutView: View {
                         Text("Log Set").font(.headline)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Theme.ember, in: Capsule())
+                    .background(Theme.cardinal, in: Capsule())
                 }
                 .buttonStyle(.plain)
 

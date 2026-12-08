@@ -73,7 +73,7 @@ struct WorkoutsView: View {
                     IconView(.play, size: 16)
                     Text("Start Empty Workout").font(.headline)
                 }
-                .foregroundStyle(Color(red: 0.85, green: 0.2, blue: 0.1))
+                .foregroundStyle(Theme.razorbackRed)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(.white, in: Capsule())
             }
@@ -84,7 +84,7 @@ struct WorkoutsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             ZStack(alignment: .topTrailing) {
-                Theme.ember
+                Theme.cardinal
                 IconView(.barbell, size: 150).foregroundStyle(.white.opacity(0.2))
                     .rotationEffect(.degrees(-20)).offset(x: 30, y: -20)
             }
