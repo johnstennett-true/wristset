@@ -145,6 +145,18 @@ final class Database {
         try run("INSERT OR REPLACE INTO settings VALUES ('unit', ?)", [.text(unit.rawValue)])
     }
 
+    // MARK: Workout in progress
+
+    func loadLive() throws -> LiveState {
+        try query("SELECT value FROM settings WHERE key = 'live'") { text($0, 0) }
+            .first.flatMap { try? JSONDecoder().decode(LiveState.self, from: Data($0.utf8)) } ?? LiveState()
+    }
+
+    func saveLive(_ state: LiveState) throws {
+        let json = String(decoding: try JSONEncoder().encode(state), as: UTF8.self)
+        try run("INSERT OR REPLACE INTO settings VALUES ('live', ?)", [.text(json)])
+    }
+
     // MARK: SQLite plumbing
 
     private func failure() -> Failure {

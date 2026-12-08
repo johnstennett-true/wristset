@@ -21,6 +21,10 @@ enum Appearance: String, CaseIterable, Identifiable {
     }
 }
 
+private struct LiveID: Identifiable {
+    let id: UUID
+}
+
 struct RootView: View {
     @EnvironmentObject var store: WorkoutStore
     @AppStorage("appearance") private var appearance = Appearance.system
@@ -35,6 +39,10 @@ struct RootView: View {
                 .tabItem { Label { Text("Settings") } icon: { Icon.gear.image } }
         }
         .tint(Theme.accent)
+        // Shown for workouts started here or on the Watch.
+        .fullScreenCover(item: Binding(get: { store.live.map { LiveID(id: $0.id) } }, set: { _ in })) { _ in
+            ActiveWorkoutView()
+        }
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, new in new.apply() }
         .alert("Storage problem", isPresented: Binding(get: { store.lastError != nil },

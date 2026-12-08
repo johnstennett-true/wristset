@@ -19,12 +19,14 @@ ones in use are copied into `Shared/Assets.xcassets`.
 
 ## How it works
 - **Templates** live on the iPhone and sync to the watch (WatchConnectivity application context).
-- **Watch workout**: turn the Digital Crown for weight, +/- reps, tap **Log Set**; 90s rest timer + haptic.
-  On finish the watch queues the session to the phone (`transferUserInfo`).
+- **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Sets logged on
+  either device appear on both, and finishing on either ends both. Merge rules are in `Shared/LiveWorkout.swift`;
+  the data travels over HealthKit workout mirroring and WatchConnectivity.
+- **Watch**: turn the Digital Crown for weight, +/- reps, tap **Log Set**; 90s rest timer + haptic.
+- **Apple Health**: permission to save workouts only. Nothing is read.
 - **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support). A stopgap until a
   long-term solution is chosen.
-- **Apple Health** is not integrated for now, so there is no heart rate and no live workout session on the watch.
 
 ## Not yet done / ideas
-Active-workout draft recovery after app kill, per-exercise PRs,
-iCloud sync, watch complications, Apple Health.
+per-exercise PRs,
+iCloud sync, watch complications, heart rate.

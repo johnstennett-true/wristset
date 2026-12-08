@@ -2,7 +2,6 @@ import SwiftUI
 
 struct WatchHomeView: View {
     @EnvironmentObject var store: WorkoutStore
-    @State private var selected: WorkoutTemplate?
 
     private var quickWorkout: WorkoutTemplate {
         var seen = Set<String>(); var list: [TemplateExercise] = []
@@ -13,7 +12,7 @@ struct WatchHomeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Button { selected = quickWorkout } label: {
+                Button { store.start(quickWorkout) } label: {
                     HStack(spacing: 8) {
                         IconView(.lightning, size: 22)
                         Text("Quick Workout").font(.headline)
@@ -23,7 +22,7 @@ struct WatchHomeView: View {
                 .listRowBackground(Theme.cardinal.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
 
                 ForEach(store.templates) { t in
-                    Button { selected = t } label: {
+                    Button { store.start(t) } label: {
                         HStack(spacing: 8) {
                             IconBadge(icon: .barbell, size: 32)
                             VStack(alignment: .leading) {
@@ -39,9 +38,10 @@ struct WatchHomeView: View {
                 }
             }
             .navigationTitle("Wristset")
-            .fullScreenCover(item: $selected) { t in
-                WatchWorkoutView(template: t)
+            .fullScreenCover(isPresented: Binding(get: { store.live != nil }, set: { _ in })) {
+                WatchWorkoutView()
             }
+            .task { await store.requestHealthAccess() }
         }
         .tint(Theme.accent)
     }

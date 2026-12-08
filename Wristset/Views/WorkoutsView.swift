@@ -2,7 +2,6 @@ import SwiftUI
 
 struct WorkoutsView: View {
     @EnvironmentObject var store: WorkoutStore
-    @State private var active: WorkoutTemplate?
     @State private var editing: WorkoutTemplate?
     @State private var creating = false
 
@@ -58,9 +57,6 @@ struct WorkoutsView: View {
                     }
                 }
             }
-            .fullScreenCover(item: $active) { t in
-                ActiveWorkoutView(template: t)
-            }
         }
     }
 
@@ -68,7 +64,7 @@ struct WorkoutsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Ready to lift?").font(.system(.title, design: .rounded).bold())
             Text("Log as you go, here or from your wrist.").font(.subheadline).opacity(0.9)
-            Button { active = WorkoutTemplate(name: "Workout") } label: {
+            Button { store.start(WorkoutTemplate(name: "Workout")) } label: {
                 HStack(spacing: 8) {
                     IconView(.play, size: 16)
                     Text("Start Empty Workout").font(.headline)
@@ -94,7 +90,7 @@ struct WorkoutsView: View {
 
     private func templateCard(_ t: WorkoutTemplate) -> some View {
         HStack(spacing: 8) {
-            Button { active = t } label: {
+            Button { store.start(t) } label: {
                 HStack(spacing: 14) {
                     IconBadge(icon: .barbell, size: 52)
                     VStack(alignment: .leading, spacing: 4) {

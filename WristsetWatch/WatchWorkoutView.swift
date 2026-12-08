@@ -3,29 +3,27 @@ import WatchKit
 
 struct WatchWorkoutView: View {
     @EnvironmentObject var store: WorkoutStore
-    @Environment(\.dismiss) private var dismiss
-    private let exercises: [TemplateExercise]
 
-    @State private var workout: WorkoutSession
     @State private var index = 0
     @State private var weight: Double = 0      // in the user's display unit; driven by the Digital Crown
     @State private var reps = 8
-    @State private var restEnd: Date?
     @State private var confirmFinish = false
 
     private let restSeconds: TimeInterval = 90
 
-    init(template: WorkoutTemplate) {
-        _workout = State(initialValue: WorkoutSession(name: template.name))
-        exercises = template.exercises.isEmpty ? [TemplateExercise(name: "Exercise")] : template.exercises
+    private var sets: [LoggedSet] { store.live?.sets ?? [] }
+    private var exercises: [TemplateExercise] { store.live?.exercises ?? [] }
+    private var current: TemplateExercise? {
+        exercises.indices.contains(index) ? exercises[index] : exercises.last
     }
-
-    private var current: TemplateExercise { exercises[index] }
-    private var setsDone: Int { workout.sets.filter { $0.exerciseName == current.name }.count }
+    private var setsDone: Int { sets.filter { $0.exerciseName == current?.name }.count }
+    /// Follows the newest set, wherever it was logged.
+    private var restEnd: Date? { sets.last?.date.addingTimeInterval(restSeconds) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
+                if let current {
                 Text(current.name).font(.headline).multilineTextAlignment(.center)
                 Text("Set \(setsDone + 1)/\(current.targetSets)")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -88,6 +86,10 @@ struct WatchWorkoutView: View {
                     HStack(spacing: 6) { IconView(.undo, size: 14); Text("Undo Last Set") }
                 }
                 .font(.footnote).disabled(setsDone == 0)
+                } else {
+                    IconView(.barbell, size: 40).foregroundStyle(Theme.accent)
+                    Text("Add exercises on your iPhone").font(.footnote).multilineTextAlignment(.center)
+                }
                 Button(role: .destructive) { confirmFinish = true } label: {
                     HStack(spacing: 6) { IconView(.flag, size: 16); Text("Finish Workout") }
                 }
@@ -95,40 +97,33 @@ struct WatchWorkoutView: View {
         }
         .navigationBarBackButtonHidden()
         .onAppear(perform: loadDefaults)
+        .onChange(of: current?.id) { loadDefaults() }
+        .onChange(of: sets.map(\.id)) { loadDefaults() }
         .confirmationDialog("End workout?", isPresented: $confirmFinish) {
-            Button("Save & Finish") { finish() }
+            Button("Save & Finish") { store.finishWorkout() }
+            Button("Discard", role: .destructive) { store.discardWorkout() }
             Button("Keep Going", role: .cancel) {}
         }
     }
 
     private func loadDefaults() {
-        let last = workout.sets.last { $0.exerciseName == current.name }
+        guard let current else { return }
+        let last = sets.last { $0.exerciseName == current.name }
         weight = store.unit.display(fromKg: last?.weightKg ?? current.startingWeightKg)
         reps = last?.reps ?? current.targetReps
     }
 
     private func move(_ delta: Int) {
         index = min(max(0, index + delta), exercises.count - 1)
-        loadDefaults()
     }
 
     private func logSet() {
-        workout.sets.append(LoggedSet(exerciseName: current.name, reps: reps, weightKg: store.unit.toKg(weight)))
+        guard let current else { return }
+        store.logSet(exercise: current.name, reps: reps, weightKg: store.unit.toKg(weight))
         WKInterfaceDevice.current().play(.success)
-        restEnd = Date().addingTimeInterval(restSeconds)
     }
 
     private func removeLastSet() {
-        if let i = workout.sets.lastIndex(where: { $0.exerciseName == current.name }) { workout.sets.remove(at: i) }
-    }
-
-    /// A workout with nothing logged is discarded.
-    private func finish() {
-        var result = workout
-        result.endDate = Date()
-        if !result.sets.isEmpty, let data = try? JSONEncoder().encode(result) {
-            ConnectivityManager.shared.sendSession(data)
-        }
-        dismiss()
+        if let set = sets.last(where: { $0.exerciseName == current?.name }) { store.removeSet(set.id) }
     }
 }

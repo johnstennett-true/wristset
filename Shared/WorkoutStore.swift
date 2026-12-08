@@ -20,6 +20,21 @@ final class WorkoutStore: ObservableObject {
         }
     }
     @Published var lastError: String?
+    /// The workout in progress, shared with the other device.
+    @Published private(set) var liveState = LiveState() {
+        didSet { if liveState != oldValue { save { try $0.saveLive(liveState) } } }
+    }
+    var live: LiveWorkout? { liveState.current }
+
+    #if os(iOS)
+    /// Why the Watch didn't open for the current workout.
+    @Published private(set) var watchProblem: String?
+    private let health = PhoneHealth()
+    #else
+    private let health = WatchHealth()
+    /// Which workout the Health recording belongs to.
+    private var recordingID: UUID?
+    #endif
 
     private var database: Database?
 
@@ -39,16 +54,29 @@ final class WorkoutStore: ObservableObject {
             templates = try db.loadTemplates()
             history = try db.loadHistory()
             unit = try db.loadUnit()
+            liveState = try db.loadLive()
             database = db
         } catch {
             lastError = "Couldn't open saved workouts: \(error.localizedDescription)"
         }
 
+        health.onData = { [weak self] data in self?.receive(data) }
         let c = ConnectivityManager.shared
         c.onContext = { [weak self] ctx in Task { @MainActor in self?.apply(context: ctx) } }
-        c.onSessionData = { [weak self] data in Task { @MainActor in self?.ingest(sessionData: data) } }
-        c.onActivated = { [weak self] in Task { @MainActor in self?.pushToWatch() } }
+        c.onWorkout = { [weak self] data in Task { @MainActor in self?.receive(data) } }
+        c.onAvailable = { [weak self] in
+            Task { @MainActor in
+                self?.pushToWatch()
+                self?.publish()
+            }
+        }
         c.activate()
+        #if os(watchOS)
+        Task {
+            if await health.recover(), liveState.current == nil { await health.end(nil) }
+            await record()
+        }
+        #endif
     }
 
     static let sampleTemplate = WorkoutTemplate(name: "Full Body A", exercises: [
@@ -68,7 +96,7 @@ final class WorkoutStore: ObservableObject {
     private func pushToWatch() {
         #if os(iOS)
         guard let data = try? JSONEncoder().encode(templates) else { return }
-        ConnectivityManager.shared.pushContext(["templates": data, "unit": unit.rawValue])
+        ConnectivityManager.shared.updateContext(["templates": data, "unit": unit.rawValue])
         #endif
     }
 
@@ -76,23 +104,139 @@ final class WorkoutStore: ObservableObject {
 
     func apply(context: [String: Any]) {
         if let d = context["templates"] as? Data,
-           let t = try? JSONDecoder().decode([WorkoutTemplate].self, from: d) { templates = t }
-        if let u = context["unit"] as? String, let w = WeightUnit(rawValue: u) { unit = w }
+           let t = try? JSONDecoder().decode([WorkoutTemplate].self, from: d), t != templates { templates = t }
+        if let u = context["unit"] as? String, let w = WeightUnit(rawValue: u), w != unit { unit = w }
     }
 
-    // MARK: Phone side: receive finished watch workout
+    // MARK: Workout in progress
 
-    func ingest(sessionData: Data) {
-        guard let s = try? JSONDecoder().decode(WorkoutSession.self, from: sessionData),
-              !history.contains(where: { $0.id == s.id }) else { return }
-        history = (history + [s]).sorted { $0.startDate > $1.startDate }
+    func start(_ template: WorkoutTemplate) {
+        var workout = LiveWorkout(name: template.name, exercises: template.exercises)
+        #if os(watchOS)
+        if workout.exercises.isEmpty { workout.exercises = [TemplateExercise(name: "Exercise")] }
+        #endif
+        handle(liveState.start(workout))
+        publish()
+        #if os(iOS)
+        openOnWatch()
+        #else
+        Task { await record() }
+        #endif
     }
 
-    // MARK: Finishing a phone-logged workout
-
-    func finish(_ session: WorkoutSession) {
-        var s = session
-        s.endDate = s.endDate ?? Date()
-        history.insert(s, at: 0)
+    func logSet(exercise: String, reps: Int, weightKg: Double) {
+        change { $0.sets.append(LoggedSet(exerciseName: exercise, reps: reps, weightKg: weightKg)) }
     }
+
+    func removeSet(_ id: UUID) {
+        change { $0.removeSet(id) }
+    }
+
+    func addExercise(named name: String) {
+        change { $0.exercises.append(TemplateExercise(name: name)) }
+    }
+
+    func finishWorkout() { end(.finished) }
+    func discardWorkout() { end(.discarded) }
+
+    private func change(_ edit: (inout LiveWorkout) -> Void) {
+        guard var workout = liveState.current else { return }
+        edit(&workout)
+        liveState.current = workout
+        publish()
+    }
+
+    private func end(_ status: LiveWorkout.Status) {
+        guard let workout = liveState.end(status) else { return }
+        handle(LiveState.Change(ended: [workout]))
+        #if os(iOS)
+        send(workout)    // On the Watch, handle() has already sent it.
+        #endif
+    }
+
+    private func receive(_ data: Data) {
+        guard let incoming = try? JSONDecoder().decode(LiveWorkout.self, from: data) else { return }
+        let result = liveState.receive(incoming)
+        handle(result)
+        if let reply = result.reply { send(reply) }
+        #if os(watchOS)
+        Task { await record() }
+        #endif
+    }
+
+    private func publish() {
+        if let workout = liveState.current { send(workout) }
+    }
+
+    private func send(_ workout: LiveWorkout) {
+        guard let data = try? JSONEncoder().encode(workout) else { return }
+        ConnectivityManager.shared.sendWorkout(data, ended: workout.status != .active)
+        Task {
+            await health.send(data)
+            #if os(watchOS)
+            // Only after the final state has gone out, because ending closes the mirrored channel.
+            if workout.status != .active, workout.id == recordingID, liveState.current == nil {
+                await health.end(workout)
+            }
+            #endif
+        }
+    }
+
+    private func handle(_ change: LiveState.Change) {
+        #if os(iOS)
+        if liveState.current == nil { watchProblem = nil }
+        for workout in change.ended { store(workout) }
+        #else
+        for workout in change.ended {
+            // Make sure the iPhone gets it, then close the Health recording.
+            send(workout)
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    /// Adds or updates an ended workout in history.
+    private func store(_ workout: LiveWorkout) {
+        let session = workout.session
+        let isNew = !history.contains { $0.id == session.id }
+        var updated = history.filter { $0.id != session.id }
+        if workout.status == .finished, !session.sets.isEmpty {
+            updated.append(session)
+            if isNew, !workout.watchRecording { Task { await health.save(session) } }
+        }
+        updated.sort { $0.startDate > $1.startDate }
+        if updated != history { history = updated }
+    }
+
+    func openOnWatch() {
+        watchProblem = nil
+        Task { watchProblem = await health.openWatchApp() }
+    }
+    #else
+    func requestHealthAccess() async {
+        await health.requestAuthorization()
+    }
+
+    /// Keeps a Health recording running for the current workout.
+    func record() async {
+        guard let workout = liveState.current else { return }
+        await health.begin(at: workout.startDate)
+        guard health.isRecording else { return }
+        recordingID = liveState.current?.id ?? workout.id
+        if liveState.current == nil {
+            // It ended while the recording was starting.
+            await health.end(liveState.closed.last { $0.id == workout.id })
+        } else if liveState.current?.watchRecording == false {
+            change { $0.watchRecording = true }
+        }
+    }
+
+    /// The iPhone opened this app to start a workout. Record straight away; the details follow.
+    func startedFromPhone() async {
+        await health.begin(at: Date())
+        await record()
+        try? await Task.sleep(for: .seconds(30))
+        if liveState.current == nil { await health.end(nil) }
+    }
+    #endif
 }

@@ -16,9 +16,16 @@ targets:
     sources: [Wristset, Shared]
     dependencies:
       - target: WristsetWatch
+    entitlements:
+      path: Wristset/Wristset.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     info:
       path: Wristset/Info.plist
       properties:
+        CFBundleVersion: "2"
+        NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
+        NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         CFBundleDisplayName: Wristset
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -31,9 +38,17 @@ targets:
     type: application
     platform: watchOS
     sources: [WristsetWatch, Shared]
+    entitlements:
+      path: WristsetWatch/WristsetWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     info:
       path: WristsetWatch/Info.plist
       properties:
+        CFBundleVersion: "2"
+        NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
+        NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
+        WKBackgroundModes: [workout-processing]
         CFBundleDisplayName: Wristset
         WKApplication: true
         WKCompanionAppBundleIdentifier: net.truelabsllc.wristset
