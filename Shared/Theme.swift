@@ -25,7 +25,6 @@ enum Icon: String {
     case barbell = "barbell-duotone", barbellFill = "barbell-fill"
     case play = "play-fill", plus = "plus-bold", minus = "minus-bold", check = "check-bold"
     case history = "clock-counter-clockwise-fill", gear = "gear-six-fill"
-    case heart = "heart-fill", heartbeat = "heartbeat-fill"
     case fire = "fire-duotone", fireFill = "fire-fill", lightning = "lightning-fill"
     case timer = "timer-duotone", trophy = "trophy-duotone", flag = "flag-checkered-fill"
     case trash = "trash-duotone", pencil = "pencil-simple-duotone", more = "dots-three-bold"

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ActiveWorkoutView: View {
     @EnvironmentObject var store: WorkoutStore
-    @AppStorage("writeToHealth") private var writeToHealth = true
     @Environment(\.dismiss) private var dismiss
 
     @State private var session: WorkoutSession
@@ -10,7 +9,6 @@ struct ActiveWorkoutView: View {
     @State private var newExercise = ""
     @State private var addingExercise = false
     @State private var confirmDiscard = false
-    @State private var finishing = false
 
     init(template: WorkoutTemplate) {
         _session = State(initialValue: WorkoutSession(name: template.name))
@@ -64,7 +62,7 @@ struct ActiveWorkoutView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Finish") { finish() }.bold().disabled(finishing)
+                    Button("Finish") { finish() }.bold()
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -121,12 +119,8 @@ struct ActiveWorkoutView: View {
     }
 
     private func finish() {
-        guard !session.sets.isEmpty else { dismiss(); return }
-        finishing = true
-        Task {
-            await store.finish(session, writeToHealth: writeToHealth)
-            dismiss()
-        }
+        if !session.sets.isEmpty { store.finish(session) }
+        dismiss()
     }
 }
 

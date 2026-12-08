@@ -1,36 +1,47 @@
 import Foundation
 import SwiftUI
 
-/// Single source of truth on both iPhone and Watch. Persists to JSON and syncs via WatchConnectivity.
+/// Single source of truth on both iPhone and Watch. Persists to SQLite and syncs via WatchConnectivity.
 @MainActor
 final class WorkoutStore: ObservableObject {
-    @Published var templates: [WorkoutTemplate] = [] { didSet { persist(); pushToWatch() } }
-    @Published var history: [WorkoutSession] = [] { didSet { persist() } }
-    @Published var unit: WeightUnit = .kg { didSet { persist(); pushToWatch() } }
+    @Published var templates: [WorkoutTemplate] = [] {
+        didSet {
+            save { try $0.saveTemplates(templates) }
+            pushToWatch()
+        }
+    }
+    @Published var history: [WorkoutSession] = [] {
+        didSet { save { try $0.saveHistory(history, replacing: oldValue) } }
+    }
+    @Published var unit: WeightUnit = .kg {
+        didSet {
+            save { try $0.saveUnit(unit) }
+            pushToWatch()
+        }
+    }
     @Published var lastError: String?
 
-    private struct Snapshot: Codable {
-        var templates: [WorkoutTemplate]
-        var history: [WorkoutSession]
-        var unit: WeightUnit
-    }
+    private var database: Database?
 
-    private static var fileURL: URL {
+    private static var databaseURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("workouts.json")
+        return dir.appendingPathComponent("wristset.sqlite")
     }
 
     init() {
-        if let data = try? Data(contentsOf: Self.fileURL),
-           let snap = try? JSONDecoder().decode(Snapshot.self, from: data) {
-            templates = snap.templates
-            history = snap.history
-            unit = snap.unit
-        } else {
+        // Property observers don't run during init, so loading doesn't write everything back.
+        do {
+            let db = try Database(url: Self.databaseURL)
             #if os(iOS)
-            templates = [Self.sampleTemplate]
+            if db.isNew { try db.saveTemplates([Self.sampleTemplate]) }
             #endif
+            templates = try db.loadTemplates()
+            history = try db.loadHistory()
+            unit = try db.loadUnit()
+            database = db
+        } catch {
+            lastError = "Couldn't open saved workouts: \(error.localizedDescription)"
         }
 
         let c = ConnectivityManager.shared
@@ -46,11 +57,10 @@ final class WorkoutStore: ObservableObject {
         TemplateExercise(name: "Barbell Row", targetSets: 3, targetReps: 8, startingWeightKg: 40),
     ])
 
-    private func persist() {
-        let snap = Snapshot(templates: templates, history: history, unit: unit)
-        if let data = try? JSONEncoder().encode(snap) {
-            try? data.write(to: Self.fileURL, options: .atomic)
-        }
+    private func save(_ write: (Database) throws -> Void) {
+        guard let database else { return }
+        do { try write(database) }
+        catch { lastError = "Couldn't save: \(error.localizedDescription)" }
     }
 
     // MARK: Phone -> Watch
@@ -75,22 +85,14 @@ final class WorkoutStore: ObservableObject {
     func ingest(sessionData: Data) {
         guard let s = try? JSONDecoder().decode(WorkoutSession.self, from: sessionData),
               !history.contains(where: { $0.id == s.id }) else { return }
-        history.append(s)
-        history.sort { $0.startDate > $1.startDate }
+        history = (history + [s]).sorted { $0.startDate > $1.startDate }
     }
 
     // MARK: Finishing a phone-logged workout
 
-    func finish(_ session: WorkoutSession, writeToHealth: Bool) async {
+    func finish(_ session: WorkoutSession) {
         var s = session
         s.endDate = s.endDate ?? Date()
         history.insert(s, at: 0)
-        guard writeToHealth, HealthKitManager.shared.isAvailable else { return }
-        do {
-            try await HealthKitManager.shared.save(s)
-            if let i = history.firstIndex(where: { $0.id == s.id }) { history[i].savedToHealth = true }
-        } catch {
-            lastError = "Saved locally, but Apple Health failed: \(error.localizedDescription)"
-        }
     }
 }

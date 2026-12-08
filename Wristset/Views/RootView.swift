@@ -22,6 +22,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 }
 
 struct RootView: View {
+    @EnvironmentObject var store: WorkoutStore
     @AppStorage("appearance") private var appearance = Appearance.system
 
     var body: some View {
@@ -36,5 +37,9 @@ struct RootView: View {
         .tint(Theme.accent)
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, new in new.apply() }
+        .alert("Storage problem", isPresented: Binding(get: { store.lastError != nil },
+                                                       set: { if !$0 { store.lastError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.lastError ?? "") }
     }
 }

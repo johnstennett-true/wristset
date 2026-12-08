@@ -38,13 +38,7 @@ struct HistoryView: View {
         HStack(spacing: 14) {
             IconBadge(icon: .barbell, size: 48)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    Text(s.name).font(.headline)
-                    if s.savedToHealth {
-                        IconView(.heart, size: 13).foregroundStyle(Theme.accent)
-                            .accessibilityHidden(false).accessibilityLabel("Saved to Apple Health")
-                    }
-                }
+                Text(s.name).font(.headline)
                 Text(s.startDate.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 12) {

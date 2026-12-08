@@ -42,7 +42,6 @@ struct WatchHomeView: View {
             .fullScreenCover(item: $selected) { t in
                 WatchWorkoutView(template: t)
             }
-            .task { try? await HealthKitManager.shared.requestAuthorization() }
         }
         .tint(Theme.accent)
     }

@@ -4,9 +4,9 @@ import WatchKit
 struct WatchWorkoutView: View {
     @EnvironmentObject var store: WorkoutStore
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var manager: WatchWorkoutManager
     private let exercises: [TemplateExercise]
 
+    @State private var workout: WorkoutSession
     @State private var index = 0
     @State private var weight: Double = 0      // in the user's display unit; driven by the Digital Crown
     @State private var reps = 8
@@ -16,28 +16,19 @@ struct WatchWorkoutView: View {
     private let restSeconds: TimeInterval = 90
 
     init(template: WorkoutTemplate) {
-        _manager = StateObject(wrappedValue: WatchWorkoutManager(name: template.name))
+        _workout = State(initialValue: WorkoutSession(name: template.name))
         exercises = template.exercises.isEmpty ? [TemplateExercise(name: "Exercise")] : template.exercises
     }
 
     private var current: TemplateExercise { exercises[index] }
-    private var setsDone: Int { manager.workout.sets.filter { $0.exerciseName == current.name }.count }
+    private var setsDone: Int { workout.sets.filter { $0.exerciseName == current.name }.count }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
                 Text(current.name).font(.headline).multilineTextAlignment(.center)
-                HStack(spacing: 8) {
-                    Text("Set \(setsDone + 1)/\(current.targetSets)")
-                    if manager.heartRate > 0 {
-                        HStack(spacing: 3) {
-                            IconView(.heartbeat, size: 14)
-                            Text("\(Int(manager.heartRate))")
-                        }
-                        .foregroundStyle(Theme.accent)
-                    }
-                }
-                .font(.caption2).foregroundStyle(.secondary)
+                Text("Set \(setsDone + 1)/\(current.targetSets)")
+                    .font(.caption2).foregroundStyle(.secondary)
 
                 // Turn the Digital Crown to change weight.
                 Text("\(weight, specifier: "%g") \(store.unit.rawValue)")
@@ -93,7 +84,7 @@ struct WatchWorkoutView: View {
                 }
                 .buttonStyle(.bordered)
 
-                Button { manager.removeLastSet(exercise: current.name) } label: {
+                Button { removeLastSet() } label: {
                     HStack(spacing: 6) { IconView(.undo, size: 14); Text("Undo Last Set") }
                 }
                 .font(.footnote).disabled(setsDone == 0)
@@ -103,7 +94,7 @@ struct WatchWorkoutView: View {
             }
         }
         .navigationBarBackButtonHidden()
-        .task { await manager.start(); loadDefaults() }
+        .onAppear(perform: loadDefaults)
         .confirmationDialog("End workout?", isPresented: $confirmFinish) {
             Button("Save & Finish") { finish() }
             Button("Keep Going", role: .cancel) {}
@@ -111,7 +102,7 @@ struct WatchWorkoutView: View {
     }
 
     private func loadDefaults() {
-        let last = manager.workout.sets.last { $0.exerciseName == current.name }
+        let last = workout.sets.last { $0.exerciseName == current.name }
         weight = store.unit.display(fromKg: last?.weightKg ?? current.startingWeightKg)
         reps = last?.reps ?? current.targetReps
     }
@@ -122,17 +113,22 @@ struct WatchWorkoutView: View {
     }
 
     private func logSet() {
-        manager.logSet(exercise: current.name, reps: reps, weightKg: store.unit.toKg(weight))
+        workout.sets.append(LoggedSet(exerciseName: current.name, reps: reps, weightKg: store.unit.toKg(weight)))
         WKInterfaceDevice.current().play(.success)
         restEnd = Date().addingTimeInterval(restSeconds)
     }
 
+    private func removeLastSet() {
+        if let i = workout.sets.lastIndex(where: { $0.exerciseName == current.name }) { workout.sets.remove(at: i) }
+    }
+
+    /// A workout with nothing logged is discarded.
     private func finish() {
-        Task {
-            if let s = await manager.finish(), let data = try? JSONEncoder().encode(s) {
-                ConnectivityManager.shared.sendSession(data)
-            }
-            dismiss()
+        var result = workout
+        result.endDate = Date()
+        if !result.sets.isEmpty, let data = try? JSONEncoder().encode(result) {
+            ConnectivityManager.shared.sendSession(data)
         }
+        dismiss()
     }
 }

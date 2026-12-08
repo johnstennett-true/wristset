@@ -40,8 +40,6 @@ struct WorkoutSession: Codable, Identifiable, Hashable {
     var startDate = Date()
     var endDate: Date?
     var sets: [LoggedSet] = []
-    /// True once an HKWorkout has been written to Apple Health (prevents duplicates).
-    var savedToHealth = false
 
     var totalVolumeKg: Double { sets.reduce(0) { $0 + Double($1.reps) * $1.weightKg } }
     var duration: TimeInterval { (endDate ?? Date()).timeIntervalSince(startDate) }
