@@ -28,6 +28,9 @@ final class WorkoutStore: ObservableObject {
         }
     }
     @Published var lastError: String?
+    /// Workouts waiting for the user to confirm an import.
+    @Published var pendingImport: WorkoutImport.Preview?
+    @Published var importError: String?
     /// The exercise library, alphabetical.
     @Published private(set) var exercises: [Exercise] = []
     /// The workout in progress, shared with the other device.
@@ -136,6 +139,27 @@ final class WorkoutStore: ObservableObject {
             exercises = try db.loadExercises()
         }
         return name
+    }
+
+    // MARK: Importing workouts
+
+    /// Parses workout JSON from a link, file or the clipboard and queues it for the user to confirm.
+    func prepareImport(url: URL) {
+        do { try prepareImport(data: WorkoutImport.data(from: url)) }
+        catch { importError = error.localizedDescription }
+    }
+
+    func prepareImport(data: Data) {
+        do {
+            pendingImport = try WorkoutImport.parse(data, exercises: exercises, templateNames: templates.map(\.name))
+        } catch { importError = error.localizedDescription }
+    }
+
+    func confirmImport() {
+        guard let preview = pendingImport else { return }
+        pendingImport = nil
+        for new in preview.newExercises { _ = createExercise(named: new.name, group: new.group) }
+        templates += preview.templates
     }
 
     // MARK: Phone -> Watch

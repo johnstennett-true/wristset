@@ -25,6 +25,11 @@ private struct LiveID: Identifiable {
     let id: UUID
 }
 
+private struct PreviewID: Identifiable {
+    let id = UUID()
+    let preview: WorkoutImport.Preview
+}
+
 struct RootView: View {
     @EnvironmentObject var store: WorkoutStore
     @AppStorage("appearance") private var appearance = Appearance.system
@@ -43,6 +48,14 @@ struct RootView: View {
         .fullScreenCover(item: Binding(get: { store.live.map { LiveID(id: $0.id) } }, set: { _ in })) { _ in
             ActiveWorkoutView()
         }
+        .onOpenURL { store.prepareImport(url: $0) }
+        .sheet(item: Binding(get: { store.pendingImport.map(PreviewID.init) }, set: { if $0 == nil { store.pendingImport = nil } })) {
+            ImportPreviewView(preview: $0.preview)
+        }
+        .alert("Couldn't import", isPresented: Binding(get: { store.importError != nil },
+                                                      set: { if !$0 { store.importError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.importError ?? "") }
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, new in new.apply() }
         .alert("Storage problem", isPresented: Binding(get: { store.lastError != nil },

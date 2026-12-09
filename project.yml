@@ -28,6 +28,13 @@ targets:
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         CFBundleDisplayName: Wristset
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: net.truelabsllc.wristset
+            CFBundleURLSchemes: [wristset]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Wristset Workout
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.json]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
