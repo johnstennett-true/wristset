@@ -11,7 +11,8 @@
 
 **Start a workout on your iPhone. Log every set from your wrist.**
 
-[![Build](https://img.shields.io/badge/build-pending-lightgrey?style=for-the-badge&logo=githubactions&logoColor=white)](#roadmap)
+[![Build](https://img.shields.io/github/check-runs/johnstennett-true/wristset/main?style=for-the-badge&logo=xcode&logoColor=white&label=build&nameFilter=Wristset%20%7C%20Default%20%7C%20Archive%20-%20iOS)](https://github.com/johnstennett-true/wristset/commits/main)
+[![Tests](https://img.shields.io/github/check-runs/johnstennett-true/wristset/main?style=for-the-badge&logo=xcode&logoColor=white&label=tests&nameFilter=Wristset%20%7C%20Default%20%7C%20Test%20-%20iOS)](https://github.com/johnstennett-true/wristset/commits/main)
 [![Version](https://img.shields.io/badge/version-1.0%20(4)-9D2235?style=for-the-badge)](#roadmap)
 [![TestFlight](https://img.shields.io/badge/TestFlight-coming%20soon-lightgrey?style=for-the-badge&logo=apple&logoColor=white)](#roadmap)
 
@@ -102,7 +103,7 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 
 ## Roadmap
 
-- [ ] CI build workflow (the build badge above will go live once added)
+- [x] CI builds with Xcode Cloud
 - [ ] TestFlight release
 - [ ] Barcode scanning for packaged foods
 - [ ] Per-exercise personal records
