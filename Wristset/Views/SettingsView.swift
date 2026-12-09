@@ -17,13 +17,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Stepper(value: $nutrition.calorieGoal, in: 800...6000, step: 50) {
-                        LabeledContent("Daily Calories", value: "\(nutrition.calorieGoal.formatted()) kcal")
-                    }
+                    LabeledContent("Daily Calories", value: "\(nutrition.calorieGoal.formatted()) kcal")
                 } header: {
                     Text("Nutrition")
                 } footer: {
-                    Text("Food search uses Open Food Facts, a free community database (ODbL). Searches send only what you type.")
+                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses Open Food Facts, a free community database (ODbL). Searches send only what you type.")
                 }
             }
             .navigationTitle("Settings")

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WorkoutsView: View {
     @EnvironmentObject var store: WorkoutStore
+    @EnvironmentObject var goals: GoalStore
     @State private var editing: WorkoutTemplate?
     @State private var creating = false
     /// The day the schedule setup opens on.
@@ -20,6 +21,13 @@ struct WorkoutsView: View {
                         StatView(value: "\(store.history.weekStreak) wk", label: "Streak")
                     }
                     .padding(.vertical, 4)
+                }
+
+                let trainingGoals = goals.goals.filter { $0.kind == .lift || $0.kind == .weeklyWorkouts }
+                if !trainingGoals.isEmpty {
+                    Section("Goals") {
+                        ForEach(trainingGoals) { GoalRow(goal: $0) }
+                    }
                 }
 
                 Section("Templates") {

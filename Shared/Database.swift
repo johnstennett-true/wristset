@@ -33,6 +33,7 @@ final class Database {
         if version < 2 { try createExercises() }
         if version < 3 { try createSchedule() }
         if version < 4 { try createNutrition() }
+        if version < 5 { try createGoals() }
     }
 
     private func createTables() throws {
@@ -111,6 +112,48 @@ final class Database {
             try run("CREATE INDEX food_entries_date ON food_entries(date)")
             try run("PRAGMA user_version = 4")
         }
+    }
+
+    private func createGoals() throws {
+        try transaction {
+            // Goals are small and vary by kind, so each is kept as JSON.
+            try run("CREATE TABLE goals (id TEXT PRIMARY KEY, position INTEGER NOT NULL, json TEXT NOT NULL)")
+            try run("CREATE TABLE weigh_ins (id TEXT PRIMARY KEY, date REAL NOT NULL, kg REAL NOT NULL)")
+            try run("PRAGMA user_version = 5")
+        }
+    }
+
+    // MARK: Goals
+
+    func loadGoals() throws -> [Goal] {
+        try query("SELECT json FROM goals ORDER BY position") { text($0, 0) }
+            .compactMap { try? JSONDecoder().decode(Goal.self, from: Data($0.utf8)) }
+    }
+
+    func saveGoals(_ goals: [Goal]) throws {
+        try transaction {
+            try run("DELETE FROM goals")
+            for (position, g) in goals.enumerated() {
+                let json = String(decoding: try JSONEncoder().encode(g), as: UTF8.self)
+                try run("INSERT INTO goals VALUES (?, ?, ?)", [.text(g.id.uuidString), .int(position), .text(json)])
+            }
+        }
+    }
+
+    /// Newest first.
+    func loadWeighIns() throws -> [WeighIn] {
+        try query("SELECT id, date, kg FROM weigh_ins ORDER BY date DESC") { row in
+            WeighIn(id: uuid(row, 0), date: date(row, 1), kg: sqlite3_column_double(row, 2))
+        }
+    }
+
+    func saveWeighIn(_ w: WeighIn) throws {
+        try run("INSERT OR REPLACE INTO weigh_ins VALUES (?, ?, ?)",
+                [.text(w.id.uuidString), .real(w.date.timeIntervalSince1970), .real(w.kg)])
+    }
+
+    func deleteWeighIn(_ id: UUID) throws {
+        try run("DELETE FROM weigh_ins WHERE id = ?", [.text(id.uuidString)])
     }
 
     // MARK: Nutrition

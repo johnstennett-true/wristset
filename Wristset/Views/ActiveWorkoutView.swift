@@ -103,6 +103,7 @@ struct ActiveWorkoutView: View {
 
 private struct ExerciseSection: View {
     @EnvironmentObject var store: WorkoutStore
+    @EnvironmentObject var goals: GoalStore
     let exercise: TemplateExercise
     let sets: [LoggedSet]
     let onLog: (_ weightKg: Double, _ reps: Int) -> Void
@@ -162,8 +163,19 @@ private struct ExerciseSection: View {
         } header: {
             Text(exercise.name)
         } footer: {
-            Text("\(sets.count) of \(exercise.targetSets) sets · target \(exercise.targetReps) reps")
-                .foregroundStyle(complete ? .green : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(sets.count) of \(exercise.targetSets) sets · target \(exercise.targetReps) reps")
+                    .foregroundStyle(complete ? .green : .secondary)
+                ForEach(goals.liftGoals(for: exercise.name)) { g in
+                    let p = goals.progress(g, history: store.history)
+                    // Include sets from this workout, which aren't in history yet.
+                    let best = max(p.current, sets.map(\.weightKg).max() ?? 0)
+                    Label(best >= g.target ? "Goal reached: \(store.unit.format(kg: g.target))"
+                                           : "Goal \(store.unit.format(kg: g.target)) · best \(store.unit.format(kg: best))",
+                          systemImage: "target")
+                        .foregroundStyle(best >= g.target ? .green : Theme.accent)
+                }
+            }
         }
         .onChange(of: sets.map(\.id)) {
             weight = nil

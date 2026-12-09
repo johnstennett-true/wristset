@@ -7,6 +7,7 @@ private func grams(_ value: Double) -> String { "\(Int(value.rounded())) g" }
 /// The food diary for one day: totals against the goal, then each meal.
 struct NutritionView: View {
     @EnvironmentObject var nutrition: NutritionStore
+    @EnvironmentObject var goals: GoalStore
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var adding: Meal?
     @State private var editing: FoodEntry?
@@ -96,7 +97,8 @@ struct NutritionView: View {
             ProgressView(value: min(total.calories / goal, 1))
                 .tint(left >= 0 ? Theme.accent : .orange)
             HStack {
-                StatView(value: grams(total.protein), label: "Protein")
+                StatView(value: goals.goal(.protein).map { "\(grams(total.protein)) / \(grams($0.target))" } ?? grams(total.protein),
+                         label: "Protein")
                 StatView(value: grams(total.carbs), label: "Carbs")
                 StatView(value: grams(total.fat), label: "Fat")
             }
