@@ -7,6 +7,14 @@ final class WorkoutStore: ObservableObject {
     @Published var templates: [WorkoutTemplate] = [] {
         didSet {
             save { try $0.saveTemplates(templates) }
+            pruneSchedule()
+            pushToWatch()
+        }
+    }
+    @Published var schedule: WeeklySchedule = [:] {
+        didSet {
+            guard schedule != oldValue else { return }
+            save { try $0.saveSchedule(schedule) }
             pushToWatch()
         }
     }
@@ -61,6 +69,7 @@ final class WorkoutStore: ObservableObject {
             history = try db.loadHistory()
             unit = try db.loadUnit()
             exercises = try db.loadExercises()
+            schedule = try db.loadSchedule()
             liveState = try db.loadLive()
             database = db
         } catch {
@@ -101,6 +110,19 @@ final class WorkoutStore: ObservableObject {
         catch { lastError = "Couldn't save: \(error.localizedDescription)" }
     }
 
+    // MARK: Weekly schedule
+
+    /// The template planned for a weekday, or nil on a rest day.
+    func template(on day: Int) -> WorkoutTemplate? {
+        schedule[day].flatMap { id in templates.first { $0.id == id } }
+    }
+
+    /// Days whose template was deleted become rest days.
+    private func pruneSchedule() {
+        let ids = Set(templates.map(\.id))
+        schedule = schedule.filter { ids.contains($0.value) }
+    }
+
     // MARK: Exercise library
 
     /// Adds a user's own exercise and returns the name to use, which may be an existing one.
@@ -120,16 +142,19 @@ final class WorkoutStore: ObservableObject {
 
     private func pushToWatch() {
         #if os(iOS)
-        guard let data = try? JSONEncoder().encode(templates) else { return }
-        ConnectivityManager.shared.updateContext(["templates": data, "unit": unit.rawValue])
+        guard let data = try? JSONEncoder().encode(templates),
+              let days = try? JSONEncoder().encode(schedule) else { return }
+        ConnectivityManager.shared.updateContext(["templates": data, "schedule": days, "unit": unit.rawValue])
         #endif
     }
 
-    // MARK: Watch side: receive templates/unit
+    // MARK: Watch side: receive templates/schedule/unit
 
     func apply(context: [String: Any]) {
         if let d = context["templates"] as? Data,
            let t = try? JSONDecoder().decode([WorkoutTemplate].self, from: d), t != templates { templates = t }
+        if let d = context["schedule"] as? Data,
+           let s = try? JSONDecoder().decode(WeeklySchedule.self, from: d) { schedule = s }
         if let u = context["unit"] as? String, let w = WeightUnit(rawValue: u), w != unit { unit = w }
     }
 
