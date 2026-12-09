@@ -23,7 +23,7 @@ targets:
     info:
       path: Wristset/Info.plist
       properties:
-        CFBundleVersion: "3"
+        CFBundleVersion: "4"
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         CFBundleDisplayName: Wristset
@@ -45,7 +45,7 @@ targets:
     info:
       path: WristsetWatch/Info.plist
       properties:
-        CFBundleVersion: "3"
+        CFBundleVersion: "4"
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         WKBackgroundModes: [workout-processing]

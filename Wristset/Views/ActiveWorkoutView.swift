@@ -20,29 +20,22 @@ struct ActiveWorkoutView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
+            List {
+                Section {
                     summary
                     watchStatus
-                    ForEach(exercises) { ex in
-                        ExerciseCard(exercise: ex, sets: session.sets.filter { $0.exerciseName == ex.name },
-                                     onLog: { w, r in store.logSet(exercise: ex.name, reps: r, weightKg: w) },
-                                     onDelete: { id in store.removeSet(id) })
-                    }
-                    Button { addingExercise = true } label: {
-                        HStack(spacing: 8) {
-                            IconView(.plus, size: 16)
-                            Text("Add Exercise").font(.headline)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .card(padding: 10)
-                    }
-                    .foregroundStyle(Theme.accent)
                 }
-                .padding(16)
+                ForEach(exercises) { ex in
+                    ExerciseSection(exercise: ex, sets: session.sets.filter { $0.exerciseName == ex.name },
+                                    onLog: { w, r in store.logSet(exercise: ex.name, reps: r, weightKg: w) },
+                                    onDelete: { id in store.removeSet(id) })
+                }
+                Section {
+                    Button("Add Exercise", systemImage: "plus") { addingExercise = true }
+                }
             }
+            .headerProminence(.increased)
             .scrollDismissesKeyboard(.interactively)
-            .screenBackground()
             .animation(.snappy, value: session.sets)
             .sensoryFeedback(.success, trigger: session.sets.count) { old, new in new > old }
             .navigationTitle(session.name)
@@ -76,51 +69,39 @@ struct ActiveWorkoutView: View {
 
     private var watchStatus: some View {
         let recording = store.live?.watchRecording == true
-        return HStack(spacing: 10) {
-            IconView(.watch, size: 22)
-                .foregroundStyle(recording ? Theme.success : Theme.accent)
-            Text(recording ? "Live on Apple Watch" : store.watchProblem ?? "Waiting for Apple Watch…")
-                .font(.subheadline.weight(.medium))
+        return HStack {
+            Label {
+                Text(recording ? "Live on Apple Watch" : store.watchProblem ?? "Waiting for Apple Watch…")
+                    .font(.subheadline)
+            } icon: {
+                Image(systemName: "applewatch").foregroundStyle(recording ? .green : .secondary)
+            }
             Spacer(minLength: 0)
             if !recording {
-                Button("Retry") { store.openOnWatch() }.font(.subheadline.bold())
+                Button("Retry") { store.openOnWatch() }.font(.subheadline).buttonStyle(.borderless)
             }
         }
-        .card(padding: 12)
     }
 
     private var summary: some View {
-        HStack(spacing: 18) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.25), lineWidth: 8)
-                Circle().trim(from: 0, to: progress)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text(progress, format: .percent.precision(.fractionLength(0)))
-                    .font(.system(.subheadline, design: .rounded).bold())
+        VStack(alignment: .leading, spacing: 12) {
+            Text(session.startDate, style: .timer)
+                .font(.system(size: 52, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Theme.accent)
+            HStack {
+                StatView(value: "\(session.sets.count)", label: "Sets")
+                StatView(value: store.unit.format(kg: session.totalVolumeKg), label: "Volume")
+                StatView(value: progress.formatted(.percent.precision(.fractionLength(0))), label: "Complete")
             }
-            .frame(width: 72, height: 72)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Progress")
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    IconView(.timer, size: 24)
-                    Text(session.startDate, style: .timer)
-                        .font(.system(.title, design: .rounded).bold()).monospacedDigit()
-                }
-                Text("\(session.sets.count) sets · \(store.unit.format(kg: session.totalVolumeKg))")
-                    .font(.subheadline).opacity(0.9)
+            if targetSets > 0 {
+                ProgressView(value: progress).accessibilityHidden(true)
             }
-            Spacer(minLength: 0)
         }
-        .foregroundStyle(.white)
-        .padding(18)
-        .background(Theme.cardinal, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.vertical, 6)
     }
 }
 
-private struct ExerciseCard: View {
+private struct ExerciseSection: View {
     @EnvironmentObject var store: WorkoutStore
     let exercise: TemplateExercise
     let sets: [LoggedSet]
@@ -134,45 +115,38 @@ private struct ExerciseCard: View {
     private var complete: Bool { sets.count >= exercise.targetSets }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                IconBadge(icon: complete ? .trophy : .barbell, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name).font(.headline)
-                    Text("\(sets.count) of \(exercise.targetSets) sets · \(exercise.targetReps) reps")
-                        .font(.caption).foregroundStyle(complete ? Theme.success : .secondary)
-                }
-                Spacer(minLength: 0)
-            }
-
+        Section {
             ForEach(Array(sets.enumerated()), id: \.element.id) { i, s in
                 HStack {
-                    Text("\(i + 1)").font(.caption.bold()).foregroundStyle(.white)
-                        .frame(width: 24, height: 24).background(Theme.success, in: Circle())
-                    Text("\(store.unit.format(kg: s.weightKg)) × \(s.reps)")
-                        .font(.body.weight(.medium)).monospacedDigit()
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Set \(i + 1)")
                     Spacer()
-                    Button { onDelete(s.id) } label: {
-                        IconView(.trash, size: 18).foregroundStyle(.secondary)
-                            .frame(width: 36, height: 28).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Delete set \(i + 1)")
+                    Text("\(store.unit.format(kg: s.weightKg)) × \(s.reps)")
+                        .foregroundStyle(.secondary).monospacedDigit()
                 }
             }
+            .onDelete { offsets in offsets.map { sets[$0].id }.forEach(onDelete) }
 
-            HStack(spacing: 10) {
-                adjuster(title: store.unit.rawValue, name: "weight",
-                         minus: { weight = max(0, weightValue - store.unit.step) },
-                         plus: { weight = weightValue + store.unit.step }) {
-                    TextField("0", value: weightBinding, format: .number)
-                        .keyboardType(.decimalPad).multilineTextAlignment(.center)
-                        .focused($editingWeight)
-                }
-                adjuster(title: "reps", name: "reps",
-                         minus: { reps = max(1, repsValue - 1) },
-                         plus: { reps = min(100, repsValue + 1) }) {
-                    Text("\(repsValue)")
-                }
+            HStack {
+                Text("Weight")
+                Spacer()
+                TextField("0", value: weightBinding, format: .number)
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .focused($editingWeight)
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .frame(width: 70)
+                Text(store.unit.rawValue).foregroundStyle(.secondary)
+                Stepper("Weight") { weight = weightValue + store.unit.step }
+                    onDecrement: { weight = max(0, weightValue - store.unit.step) }
+                    .labelsHidden()
+            }
+            HStack {
+                Text("Reps")
+                Spacer()
+                Text("\(repsValue)").font(.body.weight(.semibold)).monospacedDigit()
+                Stepper("Reps") { reps = min(100, repsValue + 1) }
+                    onDecrement: { reps = max(1, repsValue - 1) }
+                    .labelsHidden()
             }
 
             Button {
@@ -180,42 +154,21 @@ private struct ExerciseCard: View {
                 editingWeight = false
                 DispatchQueue.main.async { onLog(store.unit.toKg(weightValue), repsValue) }
             } label: {
-                HStack(spacing: 8) {
-                    IconView(.check, size: 16)
-                    Text("Log Set")
-                }
+                Text("Log Set").font(.headline).frame(maxWidth: .infinity)
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .buttonBorderShape(.roundedRectangle(radius: 14))
+        } header: {
+            Text(exercise.name)
+        } footer: {
+            Text("\(sets.count) of \(exercise.targetSets) sets · target \(exercise.targetReps) reps")
+                .foregroundStyle(complete ? .green : .secondary)
         }
-        .card()
         .onChange(of: sets.map(\.id)) {
             weight = nil
             reps = nil
         }
-    }
-
-    private func adjuster(title: String, name: String, minus: @escaping () -> Void, plus: @escaping () -> Void,
-                          @ViewBuilder value: () -> some View) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 0) {
-                stepButton(.minus, label: "Decrease \(name)", action: minus)
-                value().font(.system(.title2, design: .rounded).bold()).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
-                stepButton(.plus, label: "Increase \(name)", action: plus)
-            }
-            Text(title).font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity)
-        .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
-    private func stepButton(_ icon: Icon, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            IconView(icon, size: 14).foregroundStyle(Theme.accent)
-                .frame(width: 36, height: 36).background(Theme.card, in: Circle())
-        }
-        .accessibilityLabel(label)
     }
 
     // Defaults follow the last logged set, falling back to the template.

@@ -18,14 +18,14 @@ private struct DayStrip: View {
                 Button { selection = day } label: {
                     VStack(spacing: 5) {
                         Text(Weekday.shortName(day))
-                            .font(.caption.weight(day == today ? .heavy : .medium))
+                            .font(.caption.weight(day == today ? .bold : .medium))
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Circle().frame(width: 6, height: 6).opacity(planned.contains(day) ? 1 : 0)
+                        Circle().frame(width: 5, height: 5).opacity(planned.contains(day) ? 1 : 0)
                     }
-                    .foregroundStyle(selected ? .white : day == today ? Theme.accent : .primary)
+                    .foregroundStyle(selected ? Color.white : day == today ? Theme.accent : Color.primary)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(selected ? Theme.razorbackRed : .clear,
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(selected ? Theme.accent : .clear,
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -38,7 +38,7 @@ private struct DayStrip: View {
 }
 
 /// The week on the main screen: opens on today, and any day's workout can be started.
-struct ScheduleCard: View {
+struct ScheduleSection: View {
     @EnvironmentObject var store: WorkoutStore
     @Environment(\.scenePhase) private var scenePhase
     let onEdit: (Int) -> Void
@@ -46,10 +46,19 @@ struct ScheduleCard: View {
     @State private var selection = Weekday.today
 
     var body: some View {
-        Group {
+        Section {
             if store.schedule.isEmpty { invitation } else { week }
+        } header: {
+            HStack {
+                Text("Schedule")
+                Spacer()
+                if !store.schedule.isEmpty {
+                    Button("Edit") { onEdit(selection) }
+                        .textCase(nil)
+                        .accessibilityLabel("Edit schedule")
+                }
+            }
         }
-        .card(padding: 14)
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
             .receive(on: RunLoop.main)) { _ in refresh() }
@@ -63,56 +72,46 @@ struct ScheduleCard: View {
     }
 
     private var invitation: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                IconBadge(icon: .calendar, size: 52)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Plan your week").font(.headline)
+        Button { onEdit(Weekday.ordered[0]) } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Plan Your Week").font(.headline)
                     Text("Pick a workout for each day, then start it from here.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
+            } icon: {
+                Image(systemName: "calendar")
             }
-            Button("Set Up Schedule") { onEdit(Weekday.ordered[0]) }
-                .buttonStyle(PrimaryButtonStyle())
         }
+        .foregroundStyle(.primary)
     }
 
-    private var week: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Schedule").font(.headline)
-                Spacer()
-                Button("Edit") { onEdit(selection) }
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Edit schedule")
+    @ViewBuilder private var week: some View {
+        DayStrip(selection: $selection, planned: Set(store.schedule.keys), today: today)
+        let dayName = selection == today ? "Today" : Weekday.name(selection)
+        if let template = store.template(on: selection) {
+            Button { store.start(template) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(dayName).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                        Text(template.name).font(.headline)
+                        if !template.exercises.isEmpty {
+                            Text(template.exercises.map(\.name).joined(separator: ", "))
+                                .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(Theme.accent)
+                }
+                .contentShape(Rectangle())
             }
-            DayStrip(selection: $selection, planned: Set(store.schedule.keys), today: today)
-            Divider()
-            let dayName = selection == today ? "Today" : Weekday.name(selection)
-            if let template = store.template(on: selection) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(dayName).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                    Text(template.name).font(.title3.bold())
-                    if !template.exercises.isEmpty {
-                        Text(template.exercises.map(\.name).joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                }
-                Button { store.start(template) } label: {
-                    HStack(spacing: 8) {
-                        IconView(.play, size: 16)
-                        Text("Start \(template.name)").lineLimit(1)
-                    }
-                    .padding(.horizontal, 12)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(dayName).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                    Text("Rest day").font(.title3.bold())
-                    Text("Nothing planned. Recover well.").font(.caption).foregroundStyle(.secondary)
-                }
+            .buttonStyle(.plain)
+            .accessibilityHint("Starts this workout")
+        } else {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(dayName).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text("Rest Day").font(.headline)
+                Text("Nothing planned.").font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }
@@ -140,44 +139,28 @@ struct ScheduleSetupView: View {
     var body: some View {
         NavigationStack {
             List {
-                DayStrip(selection: $day, planned: Set(draft.keys))
-                    .card(padding: 8)
-                    .cardRow()
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Weekday.name(day)).font(.system(.title, design: .rounded).bold())
-                    Text("Day \(index + 1) of 7 · What are you training?")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                Section {
+                    DayStrip(selection: $day, planned: Set(draft.keys))
                 }
-                .padding(.top, 6)
-                .cardRow()
 
-                choice("Rest day", detail: "No workout", selected: draft[day] == nil) {
-                    draft[day] = nil
-                }
-                ForEach(store.templates) { t in
-                    choice(t.name, detail: t.exercises.map(\.name).joined(separator: " · "),
-                           selected: draft[day] == t.id) {
-                        draft[day] = t.id
+                Section {
+                    choice("Rest Day", detail: "No workout", selected: draft[day] == nil) {
+                        draft[day] = nil
                     }
-                }
-
-                Button { creating = true } label: {
-                    HStack(spacing: 8) {
-                        IconView(.plus, size: 16)
-                        Text("Create New Workout").font(.headline)
+                    ForEach(store.templates) { t in
+                        choice(t.name, detail: t.exercises.map(\.name).joined(separator: ", "),
+                               selected: draft[day] == t.id) {
+                            draft[day] = t.id
+                        }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
-                    .foregroundStyle(Theme.accent)
-                    .contentShape(Rectangle())
+                    Button("Create New Workout", systemImage: "plus") { creating = true }
+                } header: {
+                    Text("\(Weekday.name(day)) · Day \(index + 1) of 7")
+                } footer: {
+                    Text("What are you training?")
                 }
-                .buttonStyle(.plain)
-                .cardRow()
             }
-            .listStyle(.plain)
-            .screenBackground()
+            .headerProminence(.increased)
             .safeAreaInset(edge: .bottom) { footer }
             .navigationTitle("Weekly Schedule")
             .navigationBarTitleDisplayMode(.inline)
@@ -203,41 +186,39 @@ struct ScheduleSetupView: View {
         HStack(spacing: 10) {
             if index > 0 {
                 Button("Back") { day = Weekday.ordered[index - 1] }
-                    .font(.headline)
-                    .frame(minWidth: 90, minHeight: 52)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .buttonStyle(.bordered)
             }
             Button(isLast ? "Save Schedule" : "Next") {
                 if isLast { save() } else { day = Weekday.ordered[index + 1] }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .frame(maxWidth: .infinity)
         }
+        .controlSize(.large)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Theme.canvas)
+        .background(.bar)
     }
 
     private func choice(_ title: String, detail: String, selected: Bool,
                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline)
                     if !detail.isEmpty {
-                        Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
-                if selected { IconView(.check, size: 20).foregroundStyle(Theme.accent) }
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Theme.accent : Color.secondary)
             }
-            .card(padding: 14)
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(selected ? Theme.accent : .clear, lineWidth: 2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .cardRow()
     }
 
     private func save() {

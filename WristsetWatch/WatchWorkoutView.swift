@@ -33,36 +33,33 @@ struct WatchWorkoutView: View {
                     .font(.system(.title, design: .rounded).bold().monospacedDigit())
                     .foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .focusable()
                     .digitalCrownRotation($weight, from: 0, through: 1000, by: store.unit.step,
                                           sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
 
                 HStack {
-                    Button { reps = max(1, reps - 1) } label: { IconView(.minus, size: 16) }
+                    Button { reps = max(1, reps - 1) } label: { Image(systemName: "minus") }
                         .accessibilityLabel("Fewer reps")
                     Text("\(reps) reps").frame(minWidth: 60).monospacedDigit()
-                    Button { reps = min(100, reps + 1) } label: { IconView(.plus, size: 16) }
+                    Button { reps = min(100, reps + 1) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("More reps")
                 }
                 .buttonStyle(.bordered)
 
                 Button(action: logSet) {
-                    HStack(spacing: 6) {
-                        IconView(.check, size: 16)
-                        Text("Log Set").font(.headline)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Theme.cardinal, in: Capsule())
+                    Text("Log Set").font(.headline).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderedProminent)
+                // Darker than the accent so white text stays readable.
+                .tint(Color(red: 190 / 255, green: 45 / 255, blue: 67 / 255))
 
                 if let restEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         if restEnd > ctx.date {
                             VStack(spacing: 4) {
                                 HStack(spacing: 6) {
-                                    IconView(.timer, size: 20)
+                                    Image(systemName: "timer")
                                     Text(timerInterval: ctx.date...restEnd, countsDown: true)
                                         .font(.system(.title3, design: .rounded).monospacedDigit())
                                 }
@@ -75,23 +72,23 @@ struct WatchWorkoutView: View {
                 }
 
                 HStack {
-                    Button { move(-1) } label: { IconView(.previous, size: 16) }
+                    Button { move(-1) } label: { Image(systemName: "chevron.left") }
                         .disabled(index == 0).accessibilityLabel("Previous exercise")
-                    Button { move(1) } label: { IconView(.next, size: 16) }
+                    Button { move(1) } label: { Image(systemName: "chevron.right") }
                         .disabled(index == exercises.count - 1).accessibilityLabel("Next exercise")
                 }
                 .buttonStyle(.bordered)
 
                 Button { removeLastSet() } label: {
-                    HStack(spacing: 6) { IconView(.undo, size: 14); Text("Undo Last Set") }
+                    Label("Undo Last Set", systemImage: "arrow.uturn.backward")
                 }
                 .font(.footnote).disabled(setsDone == 0)
                 } else {
-                    IconView(.barbell, size: 40).foregroundStyle(Theme.accent)
+                    Image(systemName: "dumbbell.fill").font(.title).foregroundStyle(Theme.accent)
                     Text("Add exercises on your iPhone").font(.footnote).multilineTextAlignment(.center)
                 }
                 Button(role: .destructive) { confirmFinish = true } label: {
-                    HStack(spacing: 6) { IconView(.flag, size: 16); Text("Finish Workout") }
+                    Label("Finish Workout", systemImage: "flag.checkered")
                 }
             }
         }

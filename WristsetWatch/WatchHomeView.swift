@@ -25,21 +25,17 @@ struct WatchHomeView: View {
                 }
 
                 Button { store.start(quickWorkout) } label: {
-                    HStack(spacing: 8) {
-                        IconView(.lightning, size: 22)
-                        Text("Quick Workout").font(.headline)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Label("Quick Workout", systemImage: "bolt.fill")
+                        .font(.headline)
+                        .foregroundStyle(Theme.accent)
                 }
-                .listRowBackground(Theme.cardinal.clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
 
-                ForEach(store.templates) { t in
-                    Button { store.start(t) } label: {
-                        HStack(spacing: 8) {
-                            IconBadge(icon: .barbell, size: 32)
+                Section("Templates") {
+                    ForEach(store.templates) { t in
+                        Button { store.start(t) } label: {
                             VStack(alignment: .leading) {
                                 Text(t.name).font(.headline).lineLimit(2)
-                                Text("\(t.exercises.count) exercises").font(.caption2).foregroundStyle(.secondary)
+                                Text("\(t.exercises.count) exercises").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
