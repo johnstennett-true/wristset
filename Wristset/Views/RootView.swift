@@ -32,11 +32,11 @@ struct RootView: View {
     var body: some View {
         TabView {
             WorkoutsView()
-                .tabItem { Label { Text("Workouts") } icon: { Icon.barbellFill.image } }
+                .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
             HistoryView()
-                .tabItem { Label { Text("History") } icon: { Icon.history.image } }
+                .tabItem { Label("History", systemImage: "clock.fill") }
             SettingsView()
-                .tabItem { Label { Text("Settings") } icon: { Icon.gear.image } }
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
         .tint(Theme.accent)
         // Shown for workouts started here or on the Watch.

@@ -3,61 +3,58 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject var store: WorkoutStore
 
+    /// Newest month first, keeping the history order inside each.
+    private var months: [(month: Date, sessions: [WorkoutSession])] {
+        let cal = Calendar.current
+        let grouped = Dictionary(grouping: store.history) {
+            cal.dateInterval(of: .month, for: $0.startDate)?.start ?? $0.startDate
+        }
+        return grouped.keys.sorted(by: >).map { ($0, grouped[$0] ?? []) }
+    }
+
     var body: some View {
         NavigationStack {
             Group {
                 if store.history.isEmpty {
-                    VStack(spacing: 16) {
-                        IconBadge(icon: .trophy, size: 96)
-                        Text("No workouts yet").font(.title2.bold())
-                        Text("Finished workouts from your iPhone and Apple Watch appear here.")
-                            .foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    }
-                    .padding(40)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ContentUnavailableView("No Workouts", systemImage: "dumbbell",
+                                           description: Text("Finished workouts from your iPhone and Apple Watch appear here."))
                 } else {
                     List {
-                        WeekChart(history: store.history, unit: store.unit).cardRow()
-                        ForEach(store.history) { s in
-                            row(s)
-                                .background(NavigationLink(value: s) { EmptyView() }.opacity(0))
-                                .cardRow()
+                        Section {
+                            WeekChart(history: store.history, unit: store.unit)
                         }
-                        .onDelete { store.history.remove(atOffsets: $0) }
+                        ForEach(months, id: \.month) { group in
+                            Section(group.month.formatted(.dateTime.month(.wide).year())) {
+                                ForEach(group.sessions) { s in
+                                    NavigationLink(value: s) { row(s) }
+                                }
+                                .onDelete { offsets in
+                                    let ids = Set(offsets.map { group.sessions[$0].id })
+                                    store.history.removeAll { ids.contains($0.id) }
+                                }
+                            }
+                        }
                     }
-                    .listStyle(.plain)
+                    .headerProminence(.increased)
                 }
             }
-            .screenBackground()
             .navigationTitle("History")
             .navigationDestination(for: WorkoutSession.self) { SessionDetailView(session: $0) }
         }
     }
 
     private func row(_ s: WorkoutSession) -> some View {
-        HStack(spacing: 14) {
-            IconBadge(icon: .barbell, size: 48)
-            VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(s.name).font(.headline)
-                Text(s.startDate.formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack(spacing: 12) {
-                    metric(.stack, "\(s.sets.count) sets")
-                    metric(.scales, store.unit.format(kg: s.totalVolumeKg))
-                    metric(.timer, Duration.seconds(s.duration).formatted(.time(pattern: .minuteSecond)))
-                }
+                Spacer()
+                Text(s.startDate.formatted(.dateTime.month(.abbreviated).day()))
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
-            IconView(.next, size: 14).foregroundStyle(.tertiary)
+            Text("\(s.sets.count) \(s.sets.count == 1 ? "set" : "sets") · \(store.unit.format(kg: s.totalVolumeKg)) · \(s.durationText)")
+                .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
         }
-        .card(padding: 14)
-    }
-
-    private func metric(_ icon: Icon, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            IconView(icon, size: 14).foregroundStyle(Theme.accent)
-            Text(text).font(.caption.weight(.medium)).monospacedDigit()
-        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -72,37 +69,28 @@ struct SessionDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    StatTile(icon: .stack, value: "\(session.sets.count)", label: "Sets")
-                    StatTile(icon: .scales, value: store.unit.format(kg: session.totalVolumeKg), label: "Volume")
-                    StatTile(icon: .timer,
-                             value: Duration.seconds(session.duration).formatted(.time(pattern: .minuteSecond)),
-                             label: "Time")
+        List {
+            Section {
+                HStack {
+                    StatView(value: "\(session.sets.count)", label: "Sets")
+                    StatView(value: store.unit.format(kg: session.totalVolumeKg), label: "Volume")
+                    StatView(value: session.durationText, label: "Time")
                 }
-                ForEach(grouped, id: \.name) { g in
-                    VStack(spacing: 10) {
-                        HStack(spacing: 12) {
-                            IconBadge(icon: .barbell, size: 36)
-                            Text(g.name).font(.headline)
-                            Spacer()
-                        }
-                        ForEach(Array(g.sets.enumerated()), id: \.element.id) { i, s in
-                            HStack {
-                                Text("Set \(i + 1)").foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(store.unit.format(kg: s.weightKg)) × \(s.reps)")
-                                    .font(.body.weight(.semibold)).monospacedDigit()
-                            }
+                .padding(.vertical, 4)
+            } footer: {
+                Text(session.startDate.formatted(date: .complete, time: .shortened))
+            }
+            ForEach(grouped, id: \.name) { g in
+                Section(g.name) {
+                    ForEach(Array(g.sets.enumerated()), id: \.element.id) { i, s in
+                        LabeledContent("Set \(i + 1)") {
+                            Text("\(store.unit.format(kg: s.weightKg)) × \(s.reps)").monospacedDigit()
                         }
                     }
-                    .card()
                 }
             }
-            .padding(16)
         }
-        .screenBackground()
+        .headerProminence(.increased)
         .navigationTitle(session.name)
     }
 }

@@ -13,14 +13,10 @@ struct TemplateEditorView: View {
                 Section("Name") {
                     TextField("e.g. Push Day", text: $template.name)
                 }
-                .listRowBackground(Theme.card)
                 Section("Exercises") {
                     ForEach($template.exercises) { $ex in
-                        VStack(alignment: .leading) {
-                            HStack(spacing: 10) {
-                                IconBadge(icon: .barbell, size: 32)
-                                Text(ex.name).font(.headline)
-                            }
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(ex.name).font(.headline)
                             Stepper("Sets: \(ex.targetSets)", value: $ex.targetSets, in: 1...20)
                             Stepper("Reps: \(ex.targetReps)", value: $ex.targetReps, in: 1...100)
                             HStack {
@@ -34,21 +30,13 @@ struct TemplateEditorView: View {
                     }
                     .onDelete { template.exercises.remove(atOffsets: $0) }
                     .onMove { template.exercises.move(fromOffsets: $0, toOffset: $1) }
-                    Button { addingExercise = true } label: {
-                        HStack(spacing: 8) {
-                            IconView(.plus, size: 16)
-                            Text("Add Exercise")
-                        }
-                    }
+                    Button("Add Exercise", systemImage: "plus") { addingExercise = true }
                 }
-                .listRowBackground(Theme.card)
             }
-            .screenBackground()
             .navigationTitle(template.name.isEmpty ? "New Template" : template.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { EditButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         var t = template

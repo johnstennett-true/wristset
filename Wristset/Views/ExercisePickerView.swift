@@ -28,12 +28,9 @@ struct ExercisePickerView: View {
                 if query.isEmpty { filters }
                 List {
                     ForEach(results) { row($0) }
-                        .listRowBackground(Theme.card)
-                    if canCreate {
-                        createRow.listRowBackground(Theme.card)
-                    }
+                    if canCreate { createRow }
                 }
-                .screenBackground()
+                .listStyle(.plain)
                 .contentMargins(.top, 4, for: .scrollContent)
                 .scrollDismissesKeyboard(.immediately)
                 .overlay {
@@ -42,17 +39,22 @@ struct ExercisePickerView: View {
                     }
                 }
             }
-            .background(Theme.canvas.ignoresSafeArea())
             // At the bottom because searching hides the navigation bar.
             .safeAreaInset(edge: .bottom) {
                 if !selected.isEmpty {
-                    Button(selected.count == 1 ? "Add 1 Exercise" : "Add \(selected.count) Exercises") {
+                    Button {
                         onAdd(selected)
                         dismiss()
+                    } label: {
+                        Text(selected.count == 1 ? "Add 1 Exercise" : "Add \(selected.count) Exercises")
+                            .font(.headline).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .buttonBorderShape(.roundedRectangle(radius: 14))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
+                    .background(.bar)
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always),
@@ -86,9 +88,9 @@ struct ExercisePickerView: View {
     private func chip(_ title: String, _ value: MuscleGroup?) -> some View {
         let on = group == value
         return Button { group = value } label: {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(.subheadline.weight(on ? .semibold : .regular))
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(on ? AnyShapeStyle(Theme.cardinal) : AnyShapeStyle(Theme.card), in: Capsule())
+                .background(on ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
                 .foregroundStyle(on ? .white : .primary)
         }
         .buttonStyle(.plain)
@@ -100,9 +102,8 @@ struct ExercisePickerView: View {
         let picked = selected.contains(exercise.name)
         return Button { toggle(exercise.name) } label: {
             HStack(spacing: 12) {
-                IconBadge(icon: .barbell, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name).font(.body.weight(.medium)).foregroundStyle(.primary)
+                    Text(exercise.name).foregroundStyle(.primary)
                     Text("\(exercise.group.rawValue) · \(exercise.equipment)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -110,14 +111,9 @@ struct ExercisePickerView: View {
                 if added {
                     Text("Added").font(.caption).foregroundStyle(.secondary)
                 } else {
-                    ZStack {
-                        Circle().strokeBorder(.tertiary, lineWidth: 1.5).opacity(picked ? 0 : 1)
-                        if picked {
-                            Circle().fill(Theme.cardinal)
-                            IconView(.check, size: 13).foregroundStyle(.white)
-                        }
-                    }
-                    .frame(width: 26, height: 26)
+                    Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(picked ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.tertiary))
                 }
             }
             .contentShape(Rectangle())
@@ -139,9 +135,9 @@ struct ExercisePickerView: View {
             }
         } label: {
             HStack(spacing: 12) {
-                IconView(.plus, size: 18).frame(width: 36, height: 36)
+                Image(systemName: "plus.circle.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Create “\(query)”").font(.body.weight(.medium))
+                    Text("Create “\(query)”")
                     Text("Choose a muscle group").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

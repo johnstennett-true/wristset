@@ -14,8 +14,8 @@ wrist-only on Apple Watch.
 4. Run the `Wristset` scheme on a paired iPhone + Watch.
 
 ## Design
-Razorback cardinal (#9D2235) theme with light and dark mode (Settings → Appearance). Icons are from [Phosphor](https://phosphoricons.com) (MIT); only the
-ones in use are copied into `Shared/Assets.xcassets`.
+Follows Apple's system look: standard lists, system colors, SF Symbols, light and dark mode (Settings →
+Appearance). The one brand color is Razorback cardinal (#9D2235), used as the tint.
 
 ## How it works
 - **Exercise library**: common exercises ship in a SQLite table (`Shared/ExerciseCatalog.swift`). Search and

@@ -1,63 +1,18 @@
 import Charts
 import SwiftUI
 
-extension View {
-    func card(padding: CGFloat = 16) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
-    }
-
-    /// Lets a card sit in a List (keeping swipe actions) without the default row chrome.
-    func cardRow() -> some View {
-        listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-    }
-
-    func screenBackground() -> some View {
-        scrollContentBackground(.hidden).background(Theme.canvas.ignoresSafeArea())
-    }
-}
-
-struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline)
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.cardinal, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .opacity(isEnabled ? 1 : 0.4)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-    }
-}
-
-struct SectionTitle: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Text(text).font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct StatTile: View {
-    let icon: Icon
+/// A number over its caption, as in Apple's Fitness summaries.
+struct StatView: View {
     let value: String
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            IconView(icon, size: 26).foregroundStyle(Theme.accent)
-            Text(value).font(.system(.title3, design: .rounded).bold()).monospacedDigit()
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(value).font(.system(.title2, design: .rounded).weight(.semibold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.caption).foregroundStyle(.secondary)
         }
-        .card(padding: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -80,26 +35,28 @@ struct WeekChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                IconView(.chart, size: 22).foregroundStyle(Theme.accent)
-                Text("Volume, last 7 days").font(.headline)
-                Spacer()
-                Text(unit.rawValue).font(.caption).foregroundStyle(.secondary)
-            }
+            StatView(value: "\(Int(days.reduce(0) { $0 + $1.volume }.rounded()).formatted()) \(unit.rawValue)",
+                     label: "Volume, last 7 days")
             Chart(days, id: \.day) { item in
-                BarMark(x: .value("Day", item.day, unit: .day), y: .value("Volume", item.volume), width: .ratio(0.55))
-                    .foregroundStyle(Theme.cardinal)
-                    .cornerRadius(5)
+                BarMark(x: .value("Day", item.day, unit: .day), y: .value("Volume", item.volume), width: .ratio(0.5))
+                    .foregroundStyle(Theme.accent)
+                    .cornerRadius(3)
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.narrow), centered: true)
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated), centered: true)
                 }
             }
             .chartYScale(domain: 0...max(days.map(\.volume).max() ?? 0, 100))
-            .frame(height: 130)
+            .frame(height: 140)
         }
-        .card()
+        .padding(.vertical, 6)
+    }
+}
+
+extension WorkoutSession {
+    var durationText: String {
+        Duration.seconds(duration).formatted(.time(pattern: duration < 3600 ? .minuteSecond : .hourMinuteSecond))
     }
 }
 
