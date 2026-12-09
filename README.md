@@ -1,34 +1,101 @@
-# Wristset (iPhone + Apple Watch)
+<div align="center">
 
-Workout app for simple iOS and Apple Watch: build workouts, store them locally on device, and track over time.
+```
+██╗    ██╗██████╗ ██╗███████╗████████╗███████╗███████╗████████╗
+██║    ██║██╔══██╗██║██╔════╝╚══██╔══╝██╔════╝██╔════╝╚══██╔══╝
+██║ █╗ ██║██████╔╝██║███████╗   ██║   ███████╗█████╗     ██║
+██║███╗██║██╔══██╗██║╚════██║   ██║   ╚════██║██╔══╝     ██║
+╚███╔███╔╝██║  ██║██║███████║   ██║   ███████║███████╗   ██║
+ ╚══╝╚══╝ ╚═╝  ╚═╝╚═╝╚══════╝   ╚═╝   ╚══════╝╚══════╝   ╚═╝
+```
 
-SwiftUI iOS 17+ app with a watchOS 10+ companion. Create workout templates, log sets on iPhone or
-wrist-only on Apple Watch.
+**Start a workout on your iPhone. Log every set from your wrist.**
 
-## Build (needs a Mac with Xcode 15+)
-1. `brew install xcodegen`
-2. `project.yml` signs with the TrueLabs LLC team (`net.truelabsllc.wristset`). To use another team, change
-   `DEVELOPMENT_TEAM` and the bundle IDs (the watch ID must stay `<iOS ID>.watchkitapp`; also update
-   `WKCompanionAppBundleIdentifier`).
-3. `xcodegen generate && open Wristset.xcodeproj`
-4. Run the `Wristset` scheme on a paired iPhone + Watch.
+[![Build](https://img.shields.io/badge/build-pending-lightgrey?style=for-the-badge&logo=githubactions&logoColor=white)](#roadmap)
+[![Version](https://img.shields.io/badge/version-1.0%20(4)-9D2235?style=for-the-badge)](#roadmap)
+[![TestFlight](https://img.shields.io/badge/TestFlight-coming%20soon-lightgrey?style=for-the-badge&logo=apple&logoColor=white)](#roadmap)
+
+[![Swift](https://img.shields.io/badge/Swift-5.9-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
+[![iOS](https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white)](#build)
+[![watchOS](https://img.shields.io/badge/watchOS-10%2B-000000?style=flat-square&logo=apple&logoColor=white)](#build)
+[![SwiftUI](https://img.shields.io/badge/SwiftUI-native-0A84FF?style=flat-square&logo=swift&logoColor=white)](#design)
+[![SQLite](https://img.shields.io/badge/storage-SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)](#how-it-works)
+[![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen?style=flat-square)](#build)
+[![Status](https://img.shields.io/badge/status-in%20development-orange?style=flat-square)](#roadmap)
+
+</div>
+
+---
+
+## Overview
+
+Wristset is a native workout logger for iPhone and Apple Watch. Build templates, start a workout on your
+phone, and it opens on your watch so you can log sets without touching your phone. Everything is stored
+on-device. No account, no cloud, no third-party SDKs.
+
+## Features
+
+| | |
+|---|---|
+| **Live two-device workouts** | Start on iPhone and the Watch opens the same session. Sets logged on either show up on both. |
+| **Exercise library** | Searchable catalog of common exercises in SQLite, so history is tracked consistently by name. |
+| **Templates** | Build reusable workouts and sync them to the watch. |
+| **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
+| **History and stats** | Weekly volume chart, month-grouped history, streaks. |
+| **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
+
+## Build
+
+Requires a Mac with Xcode 15+.
+
+```bash
+brew install xcodegen
+xcodegen generate
+open Wristset.xcodeproj
+```
+
+Then run the `Wristset` scheme on a paired iPhone and Watch.
+
+`project.yml` signs with the TrueLabs LLC team (`net.truelabsllc.wristset`). To use another team, change
+`DEVELOPMENT_TEAM` and the bundle IDs. The watch ID must stay `<iOS ID>.watchkitapp`; also update
+`WKCompanionAppBundleIdentifier`.
 
 ## Design
-Follows Apple's system look: standard lists, system colors, SF Symbols, light and dark mode (Settings →
-Appearance). The one brand color is Razorback cardinal (#9D2235), used as the tint.
+
+Follows Apple's system look: standard lists, system colors, SF Symbols, and light and dark mode
+(Settings → Appearance). The one brand color is Razorback cardinal `#9D2235`, used as the tint.
 
 ## How it works
-- **Exercise library**: common exercises ship in a SQLite table (`Shared/ExerciseCatalog.swift`). Search and
-  pick them when building a template or during a workout, or create your own. History is tracked by name.
-- **Templates** live on the iPhone and sync to the watch (WatchConnectivity application context).
-- **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Sets logged on
-  either device appear on both, and finishing on either ends both. Merge rules are in `Shared/LiveWorkout.swift`;
-  the data travels over HealthKit workout mirroring and WatchConnectivity.
-- **Watch**: turn the Digital Crown for weight, +/- reps, tap **Log Set**; 90s rest timer + haptic.
-- **Apple Health**: permission to save workouts only. Nothing is read.
-- **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support). A stopgap until a
-  long-term solution is chosen.
 
-## Not yet done / ideas
-per-exercise PRs,
-iCloud sync, watch complications, heart rate.
+```
+ iPhone                                   Apple Watch
+┌──────────────────────┐   start     ┌──────────────────────┐
+│ Templates · Library  │ ──────────▶ │ Live workout         │
+│ History · Settings   │             │ Crown · Log Set      │
+│                      │ ◀─────────▶ │ Rest timer · Haptic  │
+│ SQLite               │  sets sync  │                      │
+└──────────────────────┘             └──────────────────────┘
+```
+
+- **Exercise library** ships as a SQLite table (`Shared/ExerciseCatalog.swift`). Search it when building a
+  template or mid-workout, or add your own.
+- **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
+- **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
+  are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.
+- **Apple Health**: permission to save workouts only. Nothing is read.
+- **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support).
+
+## Roadmap
+
+- [ ] CI build workflow (the build badge above will go live once added)
+- [ ] TestFlight release
+- [ ] Per-exercise personal records
+- [ ] iCloud sync
+- [ ] Watch complications
+- [ ] Heart rate
+
+---
+
+<div align="center">
+<sub>Built by TrueLabs LLC</sub>
+</div>
