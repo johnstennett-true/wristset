@@ -46,6 +46,13 @@ struct WorkoutsView: View {
                             }
                     }
                     Button("New Template", systemImage: "plus") { creating = true }
+                    Button("Paste Workout from Clipboard", systemImage: "doc.on.clipboard") {
+                        if let text = UIPasteboard.general.string {
+                            store.prepareImport(data: Data(text.utf8))
+                        } else {
+                            store.importError = "The clipboard is empty."
+                        }
+                    }
                 }
             }
             .headerProminence(.increased)
