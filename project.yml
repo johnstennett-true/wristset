@@ -17,7 +17,8 @@ targets:
     type: application
     platform: iOS
     sources: [Wristset, Shared]
-    scheme: {}
+    scheme:
+      testTargets: [WristsetTests]
     dependencies:
       - target: WristsetWatch
     entitlements:
@@ -70,3 +71,21 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.truelabsllc.wristset.watchkitapp
         GENERATE_INFOPLIST_FILE: NO
+  # Compiles the files under test instead of launching the app, so tests need no watch simulator.
+  WristsetTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - WristsetTests
+      - Shared/ExerciseCatalog.swift
+      - Shared/Goals.swift
+      - Shared/LiveWorkout.swift
+      - Shared/Models.swift
+      - Shared/Nutrition.swift
+      - Shared/WorkoutImport.swift
+    scheme:
+      testTargets: [WristsetTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.truelabsllc.wristsetTests
+        GENERATE_INFOPLIST_FILE: YES
