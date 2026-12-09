@@ -31,7 +31,8 @@
 
 Wristset is a native workout logger for iPhone and Apple Watch. Build templates, start a workout on your
 phone, and it opens on your watch so you can log sets without touching your phone. Everything is stored
-on-device. No account, no cloud, no third-party SDKs.
+on-device. No account, no cloud, no third-party SDKs. The only network call is the optional food search, which sends just
+the text you type to [Open Food Facts](https://world.openfoodfacts.org).
 
 ## Features
 
@@ -43,6 +44,7 @@ on-device. No account, no cloud, no third-party SDKs.
 | **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
 | **History and stats** | Weekly volume chart, month-grouped history, streaks. |
+| **Calorie tracker** | Search a free food database, log meals, and track calories and macros against a daily goal, with 7 and 30 day trends. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
 ## Build
@@ -82,6 +84,10 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   template or mid-workout, or add your own.
 - **Weekly schedule**: plan a template or a rest day for each weekday. The Workouts screen shows the week, and the
   Watch shows today's workout at the top of its list.
+- **Nutrition**: food search uses [Open Food Facts](https://world.openfoodfacts.org) (free, open data, no account or API
+  key). Logged foods are copied into the entry, so history never changes if a food does. Anything missing can be added
+  as a custom food, and used foods appear under My Foods. Search lives in `Wristset/FoodSearch.swift`; swap that one file
+  to use another source such as USDA FoodData Central. Set the daily goal in Settings.
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
   are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.
@@ -92,6 +98,7 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 
 - [ ] CI build workflow (the build badge above will go live once added)
 - [ ] TestFlight release
+- [ ] Barcode scanning for packaged foods
 - [ ] Per-exercise personal records
 - [ ] iCloud sync
 - [ ] Watch complications
