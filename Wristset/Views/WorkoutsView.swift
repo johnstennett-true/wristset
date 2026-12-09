@@ -4,10 +4,14 @@ struct WorkoutsView: View {
     @EnvironmentObject var store: WorkoutStore
     @State private var editing: WorkoutTemplate?
     @State private var creating = false
+    /// The day the schedule setup opens on.
+    @State private var planning: PlanningDay?
 
     var body: some View {
         NavigationStack {
             List {
+                ScheduleSection { planning = PlanningDay(day: $0) }
+
                 Section {
                     Button { store.start(WorkoutTemplate(name: "Workout")) } label: {
                         HStack(spacing: 8) {
@@ -46,6 +50,9 @@ struct WorkoutsView: View {
             }
             .headerProminence(.increased)
             .navigationTitle("Workouts")
+            .sheet(item: $planning) { start in
+                ScheduleSetupView(schedule: store.schedule, day: start.day)
+            }
             .sheet(isPresented: $creating) {
                 TemplateEditorView(template: WorkoutTemplate(name: "")) { store.templates.append($0) }
             }

@@ -40,6 +40,7 @@ on-device. No account, no cloud, no third-party SDKs.
 | **Live two-device workouts** | Start on iPhone and the Watch opens the same session. Sets logged on either show up on both. |
 | **Exercise library** | Searchable catalog of common exercises in SQLite, so history is tracked consistently by name. |
 | **Templates** | Build reusable workouts and sync them to the watch. |
+| **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
 | **History and stats** | Weekly volume chart, month-grouped history, streaks. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
@@ -79,6 +80,8 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 
 - **Exercise library** ships as a SQLite table (`Shared/ExerciseCatalog.swift`). Search it when building a
   template or mid-workout, or add your own.
+- **Weekly schedule**: plan a template or a rest day for each weekday. The Workouts screen shows the week, and the
+  Watch shows today's workout at the top of its list.
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
   are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.

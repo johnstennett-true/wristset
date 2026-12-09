@@ -2,6 +2,8 @@ import SwiftUI
 
 struct WatchHomeView: View {
     @EnvironmentObject var store: WorkoutStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var today = Weekday.today
 
     private var quickWorkout: WorkoutTemplate {
         var seen = Set<String>(); var list: [TemplateExercise] = []
@@ -12,6 +14,16 @@ struct WatchHomeView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let planned = store.template(on: today) {
+                    Button { store.start(planned) } label: {
+                        VStack(alignment: .leading) {
+                            Text("Today").font(.caption2).foregroundStyle(Theme.accent)
+                            Text(planned.name).font(.headline).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                }
+
                 Button { store.start(quickWorkout) } label: {
                     Label("Quick Workout", systemImage: "bolt.fill")
                         .font(.headline)
@@ -38,6 +50,7 @@ struct WatchHomeView: View {
                 WatchWorkoutView()
             }
             .task { await store.requestHealthAccess() }
+            .onChange(of: scenePhase) { today = Weekday.today }
         }
         .tint(Theme.accent)
     }
