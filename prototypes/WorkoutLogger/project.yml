@@ -1,0 +1,94 @@
+name: WorkoutLogger
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    DEVELOPMENT_TEAM: ""          # <- put your Apple Team ID here
+targets:
+  WorkoutLogger:
+    type: application
+    platform: iOS
+    sources: [WorkoutLogger, Shared]
+    dependencies:
+      - target: WorkoutLoggerWatch
+    entitlements:
+      path: WorkoutLogger/WorkoutLogger.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+    info:
+      path: WorkoutLogger/Info.plist
+      properties:
+        CFBundleDisplayName: Workout Logger
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSHealthShareUsageDescription: Reads your heart rate and body weight to show alongside your workouts.
+        NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger
+        TARGETED_DEVICE_FAMILY: "1"      # iPhone only
+        GENERATE_INFOPLIST_FILE: NO
+  WorkoutLoggerWatch:
+    type: application
+    platform: watchOS
+    sources: [WorkoutLoggerWatch, Shared]
+    dependencies:
+      - target: WorkoutLoggerWatchWidget
+    entitlements:
+      path: WorkoutLoggerWatch/WorkoutLoggerWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.com.example.workoutlogger]
+    info:
+      path: WorkoutLoggerWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Workout Logger
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.example.workoutlogger
+        UIBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: Reads your heart rate during workouts.
+        NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger.watchkitapp
+        GENERATE_INFOPLIST_FILE: NO
+  WorkoutLoggerWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - WorkoutLoggerWatchWidget
+      - Shared/Models.swift
+      - Shared/Database.swift
+      - Shared/Repository.swift
+    entitlements:
+      path: WorkoutLoggerWatchWidget/WorkoutLoggerWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.example.workoutlogger]
+    info:
+      path: WorkoutLoggerWatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Workout Logger
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger.watchkitapp.widget
+        GENERATE_INFOPLIST_FILE: NO
+  WorkoutLoggerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - WorkoutLoggerTests
+      - Shared/Models.swift
+      - Shared/Database.swift
+      - Shared/Repository.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.workoutlogger.tests
+        GENERATE_INFOPLIST_FILE: YES
