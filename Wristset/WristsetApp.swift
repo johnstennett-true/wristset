@@ -5,7 +5,15 @@ import UIKit
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
     let store = WorkoutStore()
-    let nutrition = NutritionStore()
+    let nutrition: NutritionStore
+    let goals: GoalStore
+
+    override init() {
+        let nutrition = NutritionStore()
+        self.nutrition = nutrition
+        self.goals = GoalStore(nutrition: nutrition)
+        super.init()
+    }
 }
 
 @main
@@ -17,6 +25,7 @@ struct WristsetApp: App {
             RootView()
                 .environmentObject(delegate.store)
                 .environmentObject(delegate.nutrition)
+                .environmentObject(delegate.goals)
         }
     }
 }
