@@ -5,6 +5,7 @@ import UIKit
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
     let store = WorkoutStore()
+    let nutrition = NutritionStore()
 }
 
 @main
@@ -15,6 +16,7 @@ struct WristsetApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(delegate.store)
+                .environmentObject(delegate.nutrition)
         }
     }
 }

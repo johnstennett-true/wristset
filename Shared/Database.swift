@@ -32,6 +32,7 @@ final class Database {
         }
         if version < 2 { try createExercises() }
         if version < 3 { try createSchedule() }
+        if version < 4 { try createNutrition() }
     }
 
     private func createTables() throws {
@@ -88,6 +89,95 @@ final class Database {
             try run("CREATE TABLE schedule (weekday INTEGER PRIMARY KEY, template_id TEXT NOT NULL)")
             try run("PRAGMA user_version = 3")
         }
+    }
+
+    private func createNutrition() throws {
+        try transaction {
+            // Foods the user has made or eaten before, newest use first.
+            try run("""
+                CREATE TABLE foods (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, brand TEXT NOT NULL, serving_label TEXT NOT NULL,
+                    calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
+                    source TEXT NOT NULL, last_used REAL NOT NULL)
+                """)
+            // Each entry keeps its own copy of the food, so history survives edits to the food.
+            try run("""
+                CREATE TABLE food_entries (
+                    id TEXT PRIMARY KEY, date REAL NOT NULL, meal TEXT NOT NULL, servings REAL NOT NULL,
+                    food_id TEXT NOT NULL, name TEXT NOT NULL, brand TEXT NOT NULL, serving_label TEXT NOT NULL,
+                    calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
+                    source TEXT NOT NULL)
+                """)
+            try run("CREATE INDEX food_entries_date ON food_entries(date)")
+            try run("PRAGMA user_version = 4")
+        }
+    }
+
+    // MARK: Nutrition
+
+    /// Newest first.
+    func loadFoodEntries() throws -> [FoodEntry] {
+        try query("""
+            SELECT id, date, meal, servings, food_id, name, brand, serving_label,
+                   calories, protein, carbs, fat, source
+            FROM food_entries ORDER BY date DESC
+            """) { row in
+            FoodEntry(id: uuid(row, 0), date: date(row, 1), meal: Meal(rawValue: text(row, 2)) ?? .snacks,
+                      food: Food(id: text(row, 4), name: text(row, 5), brand: text(row, 6), servingLabel: text(row, 7),
+                                 perServing: Nutrients(calories: sqlite3_column_double(row, 8),
+                                                       protein: sqlite3_column_double(row, 9),
+                                                       carbs: sqlite3_column_double(row, 10),
+                                                       fat: sqlite3_column_double(row, 11)),
+                                 source: text(row, 12)),
+                      servings: sqlite3_column_double(row, 3))
+        }
+    }
+
+    func saveFoodEntry(_ e: FoodEntry) throws {
+        let n = e.food.perServing
+        try run("INSERT OR REPLACE INTO food_entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [.text(e.id.uuidString), .real(e.date.timeIntervalSince1970), .text(e.meal.rawValue),
+                 .real(e.servings), .text(e.food.id), .text(e.food.name), .text(e.food.brand),
+                 .text(e.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
+                 .text(e.food.source)])
+    }
+
+    func deleteFoodEntry(_ id: UUID) throws {
+        try run("DELETE FROM food_entries WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    /// Most recently used first.
+    func loadFoods() throws -> [Food] {
+        try query("""
+            SELECT id, name, brand, serving_label, calories, protein, carbs, fat, source
+            FROM foods ORDER BY last_used DESC
+            """) { row in
+            Food(id: text(row, 0), name: text(row, 1), brand: text(row, 2), servingLabel: text(row, 3),
+                 perServing: Nutrients(calories: sqlite3_column_double(row, 4), protein: sqlite3_column_double(row, 5),
+                                       carbs: sqlite3_column_double(row, 6), fat: sqlite3_column_double(row, 7)),
+                 source: text(row, 8))
+        }
+    }
+
+    func saveFood(_ f: Food, lastUsed: Date = Date()) throws {
+        let n = f.perServing
+        try run("INSERT OR REPLACE INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [.text(f.id), .text(f.name), .text(f.brand), .text(f.servingLabel), .real(n.calories),
+                 .real(n.protein), .real(n.carbs), .real(n.fat), .text(f.source),
+                 .real(lastUsed.timeIntervalSince1970)])
+    }
+
+    func deleteFood(_ id: String) throws {
+        try run("DELETE FROM foods WHERE id = ?", [.text(id)])
+    }
+
+    func loadCalorieGoal() throws -> Int {
+        try query("SELECT value FROM settings WHERE key = 'calorie_goal'") { text($0, 0) }
+            .first.flatMap { Int($0) } ?? 2000
+    }
+
+    func saveCalorieGoal(_ goal: Int) throws {
+        try run("INSERT OR REPLACE INTO settings VALUES ('calorie_goal', ?)", [.text(String(goal))])
     }
 
     // MARK: Weekly schedule

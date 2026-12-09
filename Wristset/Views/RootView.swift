@@ -33,6 +33,8 @@ struct RootView: View {
         TabView {
             WorkoutsView()
                 .tabItem { Label("Workouts", systemImage: "dumbbell.fill") }
+            NutritionView()
+                .tabItem { Label("Nutrition", systemImage: "fork.knife") }
             HistoryView()
                 .tabItem { Label("History", systemImage: "clock.fill") }
             SettingsView()
