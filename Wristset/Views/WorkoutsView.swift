@@ -4,11 +4,15 @@ struct WorkoutsView: View {
     @EnvironmentObject var store: WorkoutStore
     @State private var editing: WorkoutTemplate?
     @State private var creating = false
+    /// The day the schedule setup opens on.
+    @State private var planning: PlanningDay?
 
     var body: some View {
         NavigationStack {
             List {
                 hero.cardRow()
+
+                ScheduleCard { planning = PlanningDay(day: $0) }.cardRow()
 
                 HStack(spacing: 10) {
                     StatTile(icon: .calendar, value: "\(store.history.thisWeek.count)", label: "This week")
@@ -47,6 +51,9 @@ struct WorkoutsView: View {
             .listStyle(.plain)
             .screenBackground()
             .navigationTitle("Wristset")
+            .sheet(item: $planning) { start in
+                ScheduleSetupView(schedule: store.schedule, day: start.day)
+            }
             .sheet(isPresented: $creating) {
                 TemplateEditorView(template: WorkoutTemplate(name: "")) { store.templates.append($0) }
             }

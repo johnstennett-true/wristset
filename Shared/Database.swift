@@ -31,6 +31,7 @@ final class Database {
             isNew = true
         }
         if version < 2 { try createExercises() }
+        if version < 3 { try createSchedule() }
     }
 
     private func createTables() throws {
@@ -78,6 +79,32 @@ final class Database {
                 WHERE trim(name) NOT IN ('', 'Exercise')
                 """)
             try run("PRAGMA user_version = 2")
+        }
+    }
+
+    private func createSchedule() throws {
+        try transaction {
+            // No foreign key: saveTemplates rewrites every template, which would cascade and empty this.
+            try run("CREATE TABLE schedule (weekday INTEGER PRIMARY KEY, template_id TEXT NOT NULL)")
+            try run("PRAGMA user_version = 3")
+        }
+    }
+
+    // MARK: Weekly schedule
+
+    func loadSchedule() throws -> WeeklySchedule {
+        let rows = try query("SELECT weekday, template_id FROM schedule") { row in
+            (Int(sqlite3_column_int(row, 0)), uuid(row, 1))
+        }
+        return Dictionary(uniqueKeysWithValues: rows)
+    }
+
+    func saveSchedule(_ schedule: WeeklySchedule) throws {
+        try transaction {
+            try run("DELETE FROM schedule")
+            for (day, id) in schedule {
+                try run("INSERT INTO schedule VALUES (?, ?)", [.int(day), .text(id.uuidString)])
+            }
         }
     }
 

@@ -26,6 +26,23 @@ struct WorkoutTemplate: Codable, Identifiable, Hashable {
     var exercises: [TemplateExercise] = []
 }
 
+/// Which template is planned for each day, keyed by `Calendar` weekday (1 = Sunday ... 7 = Saturday).
+/// A day without an entry is a rest day.
+typealias WeeklySchedule = [Int: UUID]
+
+enum Weekday {
+    static var today: Int { Calendar.current.component(.weekday, from: Date()) }
+
+    /// All seven days, starting on the user's first day of the week.
+    static var ordered: [Int] {
+        let first = Calendar.current.firstWeekday
+        return (0..<7).map { (first - 1 + $0) % 7 + 1 }
+    }
+
+    static func name(_ day: Int) -> String { Calendar.current.weekdaySymbols[day - 1] }
+    static func shortName(_ day: Int) -> String { Calendar.current.shortWeekdaySymbols[day - 1] }
+}
+
 struct LoggedSet: Codable, Identifiable, Hashable {
     var id = UUID()
     var exerciseName: String
