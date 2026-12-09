@@ -8,6 +8,7 @@ struct WatchWorkoutView: View {
     @State private var weight: Double = 0      // in the user's display unit; driven by the Digital Crown
     @State private var reps = 8
     @State private var confirmFinish = false
+    @State private var confirmDiscard = false
 
     private let restSeconds: TimeInterval = 90
 
@@ -51,8 +52,7 @@ struct WatchWorkoutView: View {
                     Text("Log Set").font(.headline).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                // Darker than the accent so white text stays readable.
-                .tint(Color(red: 190 / 255, green: 45 / 255, blue: 67 / 255))
+                .tint(Theme.accent)
 
                 if let restEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -90,6 +90,9 @@ struct WatchWorkoutView: View {
                 Button(role: .destructive) { confirmFinish = true } label: {
                     Label("Finish Workout", systemImage: "flag.checkered")
                 }
+                Button(role: .destructive) { confirmDiscard = true } label: {
+                    Label("Discard Workout", systemImage: "trash")
+                }
             }
         }
         .navigationBarBackButtonHidden()
@@ -98,6 +101,10 @@ struct WatchWorkoutView: View {
         .onChange(of: sets.map(\.id)) { loadDefaults() }
         .confirmationDialog("End workout?", isPresented: $confirmFinish) {
             Button("Save & Finish") { store.finishWorkout() }
+            Button("Discard", role: .destructive) { store.discardWorkout() }
+            Button("Keep Going", role: .cancel) {}
+        }
+        .confirmationDialog("Discard workout? Logged sets won't be saved.", isPresented: $confirmDiscard) {
             Button("Discard", role: .destructive) { store.discardWorkout() }
             Button("Keep Going", role: .cancel) {}
         }
