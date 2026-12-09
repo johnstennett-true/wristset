@@ -9,11 +9,15 @@ settings:
     SWIFT_VERSION: "5.9"
     DEVELOPMENT_TEAM: G5VS44QPZC    # TrueLabs LLC
     CODE_SIGN_STYLE: Automatic
+    # codemagic.yaml overrides these for TestFlight builds.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "4"
 targets:
   Wristset:
     type: application
     platform: iOS
     sources: [Wristset, Shared]
+    scheme: {}
     dependencies:
       - target: WristsetWatch
     entitlements:
@@ -23,10 +27,12 @@ targets:
     info:
       path: Wristset/Info.plist
       properties:
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         CFBundleDisplayName: Wristset
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: net.truelabsllc.wristset
@@ -52,7 +58,8 @@ targets:
     info:
       path: WristsetWatch/Info.plist
       properties:
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         WKBackgroundModes: [workout-processing]

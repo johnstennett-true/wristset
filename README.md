@@ -63,6 +63,12 @@ Then run the `Wristset` scheme on a paired iPhone and Watch.
 `DEVELOPMENT_TEAM` and the bundle IDs. The watch ID must stay `<iOS ID>.watchkitapp`; also update
 `WKCompanionAppBundleIdentifier`.
 
+## CI and releases
+
+[`codemagic.yaml`](codemagic.yaml) runs on Codemagic. Pull requests into `main` get an unsigned compile check.
+Pushing a tag such as `v1.0.0` builds, signs and uploads to TestFlight, using the tag as the version. One-time
+setup is listed at the top of that file.
+
 ## Design
 
 Follows Apple's system look: standard lists, system colors, SF Symbols, and light and dark mode

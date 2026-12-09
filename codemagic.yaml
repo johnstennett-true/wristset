@@ -1,0 +1,104 @@
+# Codemagic CI/CD for Wristset.
+#
+#   pr-build           — compile check on every PR to main (no signing, no secrets)
+#   testflight-release — signed build uploaded to TestFlight on a vX.Y.Z tag,
+#                        or started by hand from the Codemagic UI
+#
+# One-time setup:
+#   1. App Store Connect: create the app record for net.truelabsllc.wristset.
+#   2. Developer portal: both bundle IDs need the HealthKit capability
+#      (net.truelabsllc.wristset and net.truelabsllc.wristset.watchkitapp).
+#   3. Codemagic: add this repository, then give it a variable group named
+#      "ios_signing" with CERTIFICATE_PRIVATE_KEY (secure): the private key of
+#      the team's distribution certificate, the same one other apps use.
+#   4. The App Store Connect integration "TrueLabs LLC" is already set up.
+
+definitions:
+  scripts:
+    - &generate_project
+      name: Generate Xcode project
+      script: |
+        command -v xcodegen || brew install xcodegen
+        xcodegen generate
+
+workflows:
+  pr-build:
+    name: PR Build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: 27.2
+    triggering:
+      events:
+        - pull_request
+      branch_patterns:
+        # source: false matches the PR's target branch.
+        - pattern: main
+          include: true
+          source: false
+      cancel_previous_builds: true
+    scripts:
+      - *generate_project
+      - name: Build iPhone and Watch apps (unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild build \
+            -project Wristset.xcodeproj \
+            -scheme Wristset \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO | xcpretty
+
+  testflight-release:
+    name: TestFlight Release
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: "TrueLabs LLC"
+    environment:
+      xcode: 27.2
+      groups:
+        - ios_signing
+      vars:
+        BUNDLE_ID: net.truelabsllc.wristset
+        WATCH_BUNDLE_ID: net.truelabsllc.wristset.watchkitapp
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*.*.*"
+          include: true
+    scripts:
+      - *generate_project
+      - name: Initialize keychain
+        script: keychain initialize
+      - name: Fetch signing files
+        script: |
+          for id in "$BUNDLE_ID" "$WATCH_BUNDLE_ID"; do
+            app-store-connect fetch-signing-files "$id" \
+              --type IOS_APP_STORE --strict-match-identifier --create
+          done
+      - name: Add signing certificate to keychain
+        script: keychain add-certificates
+      - name: Set up code signing
+        script: xcode-project use-profiles --project Wristset.xcodeproj
+      - name: Build IPA
+        script: |
+          # Build number must keep rising; the offset clears the numbers used
+          # for local builds. A vX.Y.Z tag sets the version, otherwise the one
+          # in project.yml is used.
+          ARGS="CURRENT_PROJECT_VERSION=$((PROJECT_BUILD_NUMBER + 100))"
+          if [ -n "$CM_TAG" ]; then
+            ARGS="$ARGS MARKETING_VERSION=${CM_TAG#v}"
+          fi
+          xcode-project build-ipa \
+            --project Wristset.xcodeproj \
+            --scheme Wristset \
+            --archive-xcargs "$ARGS"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
