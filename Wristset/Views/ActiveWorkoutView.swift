@@ -3,7 +3,6 @@ import SwiftUI
 struct ActiveWorkoutView: View {
     @EnvironmentObject var store: WorkoutStore
 
-    @State private var newExercise = ""
     @State private var addingExercise = false
     @State private var confirmDiscard = false
 
@@ -65,14 +64,8 @@ struct ActiveWorkoutView: View {
                     }
                 }
             }
-            .alert("Add Exercise", isPresented: $addingExercise) {
-                TextField("Name", text: $newExercise)
-                Button("Add") {
-                    let n = newExercise.trimmingCharacters(in: .whitespaces)
-                    if !n.isEmpty { store.addExercise(named: n) }
-                    newExercise = ""
-                }
-                Button("Cancel", role: .cancel) { newExercise = "" }
+            .sheet(isPresented: $addingExercise) {
+                ExercisePickerView(alreadyAdded: Set(exercises.map(\.name))) { store.addExercises(named: $0) }
             }
             .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard Workout", role: .destructive) { store.discardWorkout() }

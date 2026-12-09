@@ -39,12 +39,15 @@ final class PhoneHealth: NSObject {
     func openWatchApp() async -> String? {
         await requestAuthorization()
         let watch = WCSession.default
+        NSLog("Wristset watch: paired=%d installed=%d reachable=%d", watch.isPaired, watch.isWatchAppInstalled, watch.isReachable)
         guard WCSession.isSupported(), watch.isPaired else { return "No Apple Watch paired" }
         guard watch.isWatchAppInstalled else { return "Wristset isn't installed on your Watch" }
         do {
             try await store.startWatchApp(toHandle: configuration)
+            NSLog("Wristset watch: launch request accepted")
             return nil
         } catch {
+            NSLog("Wristset watch: launch failed: %@", String(describing: error))
             return "Couldn't reach your Apple Watch"
         }
     }

@@ -18,6 +18,8 @@ Razorback cardinal (#9D2235) theme with light and dark mode (Settings → Appear
 ones in use are copied into `Shared/Assets.xcassets`.
 
 ## How it works
+- **Exercise library**: common exercises ship in a SQLite table (`Shared/ExerciseCatalog.swift`). Search and
+  pick them when building a template or during a workout, or create your own. History is tracked by name.
 - **Templates** live on the iPhone and sync to the watch (WatchConnectivity application context).
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Sets logged on
   either device appear on both, and finishing on either ends both. Merge rules are in `Shared/LiveWorkout.swift`;

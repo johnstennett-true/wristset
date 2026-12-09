@@ -5,6 +5,7 @@ struct TemplateEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @State var template: WorkoutTemplate
     let onSave: (WorkoutTemplate) -> Void
+    @State private var addingExercise = false
 
     var body: some View {
         NavigationStack {
@@ -18,7 +19,7 @@ struct TemplateEditorView: View {
                         VStack(alignment: .leading) {
                             HStack(spacing: 10) {
                                 IconBadge(icon: .barbell, size: 32)
-                                TextField("Exercise", text: $ex.name).font(.headline)
+                                Text(ex.name).font(.headline)
                             }
                             Stepper("Sets: \(ex.targetSets)", value: $ex.targetSets, in: 1...20)
                             Stepper("Reps: \(ex.targetReps)", value: $ex.targetReps, in: 1...100)
@@ -33,7 +34,7 @@ struct TemplateEditorView: View {
                     }
                     .onDelete { template.exercises.remove(atOffsets: $0) }
                     .onMove { template.exercises.move(fromOffsets: $0, toOffset: $1) }
-                    Button { template.exercises.append(TemplateExercise(name: "")) } label: {
+                    Button { addingExercise = true } label: {
                         HStack(spacing: 8) {
                             IconView(.plus, size: 16)
                             Text("Add Exercise")
@@ -51,10 +52,14 @@ struct TemplateEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         var t = template
-                        t.exercises.removeAll { $0.name.trimmingCharacters(in: .whitespaces).isEmpty }
                         if t.name.isEmpty { t.name = "Workout" }
                         onSave(t); dismiss()
                     }
+                }
+            }
+            .sheet(isPresented: $addingExercise) {
+                ExercisePickerView(alreadyAdded: Set(template.exercises.map(\.name))) { names in
+                    template.exercises += names.map { TemplateExercise(name: $0) }
                 }
             }
         }

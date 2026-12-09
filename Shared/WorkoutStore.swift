@@ -20,6 +20,8 @@ final class WorkoutStore: ObservableObject {
         }
     }
     @Published var lastError: String?
+    /// The exercise library, alphabetical.
+    @Published private(set) var exercises: [Exercise] = []
     /// The workout in progress, shared with the other device.
     @Published private(set) var liveState = LiveState() {
         didSet { if liveState != oldValue { save { try $0.saveLive(liveState) } } }
@@ -30,10 +32,14 @@ final class WorkoutStore: ObservableObject {
     /// Why the Watch didn't open for the current workout.
     @Published private(set) var watchProblem: String?
     private let health = PhoneHealth()
+    private var reopenedWatch = false
     #else
     private let health = WatchHealth()
     /// Which workout the Health recording belongs to.
     private var recordingID: UUID?
+    /// Picking up a session from a previous run. Must finish before a new one starts,
+    /// or the new one could be mistaken for a leftover and ended.
+    private var recovery: Task<Void, Never>?
     #endif
 
     private var database: Database?
@@ -54,6 +60,7 @@ final class WorkoutStore: ObservableObject {
             templates = try db.loadTemplates()
             history = try db.loadHistory()
             unit = try db.loadUnit()
+            exercises = try db.loadExercises()
             liveState = try db.loadLive()
             database = db
         } catch {
@@ -68,14 +75,17 @@ final class WorkoutStore: ObservableObject {
             Task { @MainActor in
                 self?.pushToWatch()
                 self?.publish()
+                #if os(iOS)
+                self?.reopenWatch()
+                #endif
             }
         }
         c.activate()
         #if os(watchOS)
-        Task {
+        recovery = Task {
             if await health.recover(), liveState.current == nil { await health.end(nil) }
-            await record()
         }
+        Task { await record() }
         #endif
     }
 
@@ -89,6 +99,21 @@ final class WorkoutStore: ObservableObject {
         guard let database else { return }
         do { try write(database) }
         catch { lastError = "Couldn't save: \(error.localizedDescription)" }
+    }
+
+    // MARK: Exercise library
+
+    /// Adds a user's own exercise and returns the name to use, which may be an existing one.
+    func createExercise(named name: String, group: MuscleGroup) -> String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let existing = exercises.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            return existing.name
+        }
+        save { db in
+            try db.addExercise(Exercise(name: name, group: group, equipment: "Custom", isCustom: true))
+            exercises = try db.loadExercises()
+        }
+        return name
     }
 
     // MARK: Phone -> Watch
@@ -132,8 +157,8 @@ final class WorkoutStore: ObservableObject {
         change { $0.removeSet(id) }
     }
 
-    func addExercise(named name: String) {
-        change { $0.exercises.append(TemplateExercise(name: name)) }
+    func addExercises(named names: [String]) {
+        change { $0.exercises += names.map { TemplateExercise(name: $0) } }
     }
 
     func finishWorkout() { end(.finished) }
@@ -208,6 +233,13 @@ final class WorkoutStore: ObservableObject {
         if updated != history { history = updated }
     }
 
+    /// After a relaunch mid-workout, bring the Watch back once.
+    private func reopenWatch() {
+        guard !reopenedWatch else { return }
+        reopenedWatch = true
+        if let live, !live.watchRecording { openOnWatch() }
+    }
+
     func openOnWatch() {
         watchProblem = nil
         Task { watchProblem = await health.openWatchApp() }
@@ -219,6 +251,7 @@ final class WorkoutStore: ObservableObject {
 
     /// Keeps a Health recording running for the current workout.
     func record() async {
+        await recovery?.value
         guard let workout = liveState.current else { return }
         await health.begin(at: workout.startDate)
         guard health.isRecording else { return }
@@ -233,6 +266,7 @@ final class WorkoutStore: ObservableObject {
 
     /// The iPhone opened this app to start a workout. Record straight away; the details follow.
     func startedFromPhone() async {
+        await recovery?.value
         await health.begin(at: Date())
         await record()
         try? await Task.sleep(for: .seconds(30))

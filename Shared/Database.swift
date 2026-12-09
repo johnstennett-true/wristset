@@ -26,7 +26,14 @@ final class Database {
     /// Add later schema changes as new `if version < n` steps.
     private func migrate() throws {
         let version = try query("PRAGMA user_version") { Int(sqlite3_column_int($0, 0)) }.first ?? 0
-        guard version < 1 else { return }
+        if version < 1 {
+            try createTables()
+            isNew = true
+        }
+        if version < 2 { try createExercises() }
+    }
+
+    private func createTables() throws {
         try transaction {
             try run("""
                 CREATE TABLE templates (
@@ -53,7 +60,41 @@ final class Database {
             try run("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             try run("PRAGMA user_version = 1")
         }
-        isNew = true
+    }
+
+    private func createExercises() throws {
+        try transaction {
+            try run("""
+                CREATE TABLE exercises (
+                    name TEXT PRIMARY KEY COLLATE NOCASE, muscle_group TEXT NOT NULL,
+                    equipment TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0)
+                """)
+            for exercise in ExerciseCatalog.all { try addExercise(exercise) }
+            // Keep names typed before there was a library selectable.
+            try run("""
+                INSERT OR IGNORE INTO exercises
+                SELECT trim(name), 'Other', 'Other', 1 FROM (
+                    SELECT name FROM template_exercises UNION SELECT exercise_name FROM logged_sets)
+                WHERE trim(name) NOT IN ('', 'Exercise')
+                """)
+            try run("PRAGMA user_version = 2")
+        }
+    }
+
+    // MARK: Exercise library
+
+    /// Alphabetical.
+    func loadExercises() throws -> [Exercise] {
+        try query("SELECT name, muscle_group, equipment, is_custom FROM exercises ORDER BY name") { row in
+            Exercise(name: text(row, 0), group: MuscleGroup(rawValue: text(row, 1)) ?? .other,
+                     equipment: text(row, 2), isCustom: sqlite3_column_int(row, 3) != 0)
+        }
+    }
+
+    /// Does nothing if the name is already there, ignoring case.
+    func addExercise(_ e: Exercise) throws {
+        try run("INSERT OR IGNORE INTO exercises VALUES (?, ?, ?, ?)",
+                [.text(e.name), .text(e.group.rawValue), .text(e.equipment), .int(e.isCustom ? 1 : 0)])
     }
 
     // MARK: Templates
