@@ -12,21 +12,6 @@ struct WorkoutsView: View {
             List {
                 ScheduleSection { planning = PlanningDay(day: $0) }
 
-                Section {
-                    Button { store.start(WorkoutTemplate(name: "Workout")) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "play.fill")
-                            Text("Start Empty Workout")
-                        }
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-
                 Section("This Week") {
                     HStack {
                         StatView(value: "\(store.history.thisWeek.count)", label: "Workouts")
@@ -57,6 +42,20 @@ struct WorkoutsView: View {
             }
             .headerProminence(.increased)
             .navigationTitle("Workouts")
+            .contentMargins(.bottom, 80, for: .scrollContent)
+            .overlay(alignment: .bottomTrailing) {
+                Button { store.start(WorkoutTemplate(name: "Workout")) } label: {
+                    Image(systemName: "play.fill")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 62, height: 62)
+                        .background(Color.accentColor, in: Circle())
+                        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                }
+                .padding(.trailing, 20)
+                .padding(.bottom, 16)
+                .accessibilityLabel("Start Empty Workout")
+            }
             .sheet(item: $planning) { start in
                 ScheduleSetupView(schedule: store.schedule, day: start.day)
             }
