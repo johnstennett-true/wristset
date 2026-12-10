@@ -83,6 +83,7 @@ targets:
       - Shared/LiveWorkout.swift
       - Shared/Models.swift
       - Shared/Nutrition.swift
+      - Shared/Reminders.swift
       - Shared/Streak.swift
       - Shared/WorkoutImport.swift
     scheme:
