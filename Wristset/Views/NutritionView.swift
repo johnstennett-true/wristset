@@ -8,7 +8,9 @@ private func grams(_ value: Double) -> String { "\(Int(value.rounded())) g" }
 struct NutritionView: View {
     @EnvironmentObject var nutrition: NutritionStore
     @EnvironmentObject var goals: GoalStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var today = Calendar.current.startOfDay(for: .now)
     @State private var adding: Meal?
     @State private var editing: FoodEntry?
 
@@ -47,6 +49,7 @@ struct NutritionView: View {
                         .accessibilityLabel("Previous day")
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    StreakChip()
                     Button { move(1) } label: { Image(systemName: "chevron.right") }
                         .disabled(Calendar.current.isDateInToday(day))
                         .accessibilityLabel("Next day")
@@ -54,6 +57,9 @@ struct NutritionView: View {
                         .accessibilityLabel("Trends")
                 }
             }
+            .onChange(of: scenePhase) { rollOver() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+                .receive(on: DispatchQueue.main)) { _ in rollOver() }
             .sheet(item: $adding) { meal in AddFoodView(meal: meal, day: day) }
             .sheet(item: $editing) { entry in
                 NavigationStack {
@@ -80,6 +86,13 @@ struct NutritionView: View {
         if Calendar.current.isDateInToday(day) { return "Today" }
         if Calendar.current.isDateInYesterday(day) { return "Yesterday" }
         return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    /// Left on "Today" past midnight, the diary moves to the new day so food isn't logged to yesterday.
+    private func rollOver() {
+        let now = Calendar.current.startOfDay(for: .now)
+        if day == today { day = now }
+        today = now
     }
 
     private func move(_ days: Int) {
