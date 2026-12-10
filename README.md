@@ -43,6 +43,7 @@ the text you type to [Open Food Facts](https://world.openfoodfacts.org).
 | **Exercise library** | Searchable catalog of common exercises in SQLite, so history is tracked consistently by name. |
 | **Templates** | Build reusable workouts and sync them to the watch. |
 | **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
+| **Workout reminders** | An optional notification on planned days, skipped once you've trained. Scheduled on the iPhone, with no server. |
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
 | **History and stats** | Weekly volume chart, month-grouped history, streaks. |
 | **Calorie tracker** | Search a free food database, log meals, and track calories and macros against a daily goal, with 7 and 30 day trends. |
@@ -95,6 +96,8 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   key). Logged foods are copied into the entry, so history never changes if a food does. Anything missing can be added
   as a custom food, and used foods appear under My Foods. Search lives in `Wristset/FoodSearch.swift`; swap that one file
   to use another source such as USDA FoodData Central. Set the daily goal in Settings.
+- **Reminders** are local notifications for the next 28 days (`Wristset/ReminderScheduler.swift`), rebuilt when the
+  schedule or history changes and whenever the app opens.
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
   are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.

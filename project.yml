@@ -82,6 +82,7 @@ targets:
       - Shared/LiveWorkout.swift
       - Shared/Models.swift
       - Shared/Nutrition.swift
+      - Shared/Reminders.swift
       - Shared/WorkoutImport.swift
     scheme:
       testTargets: [WristsetTests]
