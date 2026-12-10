@@ -1,5 +1,15 @@
 import Foundation
 import SwiftUI
+#if os(watchOS)
+import WatchKit
+
+struct WatchCelebration: Equatable {
+    /// Nil when the Watch doesn't know the count.
+    var count: Int?
+    /// False if the day was already counted.
+    var isNewDay: Bool
+}
+#endif
 
 /// Single source of truth on both iPhone and Watch. Persists to SQLite and syncs via WatchConnectivity.
 @MainActor
@@ -51,6 +61,10 @@ final class WorkoutStore: ObservableObject {
     /// Picking up a session from a previous run. Must finish before a new one starts,
     /// or the new one could be mistaken for a leftover and ended.
     private var recovery: Task<Void, Never>?
+    /// The streak as the iPhone last reported it, plus workouts finished here since.
+    @Published private(set) var streakSummary: StreakSummary?
+    /// A finished workout waiting to be celebrated.
+    @Published var celebration: WatchCelebration?
     #endif
 
     private var database: Database?
@@ -74,6 +88,9 @@ final class WorkoutStore: ObservableObject {
             exercises = try db.loadExercises()
             schedule = try db.loadSchedule()
             liveState = try db.loadLive()
+            #if os(watchOS)
+            streakSummary = try db.loadStreakSummary()
+            #endif
             database = db
         } catch {
             lastError = "Couldn't open saved workouts: \(error.localizedDescription)"
@@ -180,7 +197,39 @@ final class WorkoutStore: ObservableObject {
         if let d = context["schedule"] as? Data,
            let s = try? JSONDecoder().decode(WeeklySchedule.self, from: d) { schedule = s }
         if let u = context["unit"] as? String, let w = WeightUnit(rawValue: u), w != unit { unit = w }
+        #if os(watchOS)
+        // The last context is delivered again on every launch, so only take newer ones.
+        if let d = context["streak"] as? Data, let s = try? JSONDecoder().decode(StreakSummary.self, from: d),
+           s.asOf > streakSummary?.asOf ?? .distantPast {
+            setSummary(s)
+        }
+        #endif
     }
+
+    #if os(watchOS)
+    private func setSummary(_ summary: StreakSummary?) {
+        streakSummary = summary
+        save { try $0.saveStreakSummary(summary) }
+    }
+
+    private func celebrate(_ workout: LiveWorkout) {
+        guard workout.status == .finished, !workout.session.sets.isEmpty, liveState.current == nil else { return }
+        let day = Streak.dayNumber(workout.session.startDate)
+        // A workout finished on the iPhone only animates here if this app is on screen.
+        let visible = WKApplication.shared().applicationState == .active
+        var celebrated = WatchCelebration(count: nil, isNewDay: true)
+        switch streakSummary?.recordingWorkout(on: day) {
+        case .already(let s):
+            celebrated = WatchCelebration(count: s.count, isNewDay: false)
+        case .extended(let s):
+            setSummary(s)
+            celebrated.count = s.count
+        case .unknown, nil:
+            break
+        }
+        if visible { celebration = celebrated }
+    }
+    #endif
 
     // MARK: Workout in progress
 
@@ -264,6 +313,7 @@ final class WorkoutStore: ObservableObject {
         for workout in change.ended {
             // Make sure the iPhone gets it, then close the Health recording.
             send(workout)
+            celebrate(workout)
         }
         #endif
     }

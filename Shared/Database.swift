@@ -34,6 +34,7 @@ final class Database {
         if version < 3 { try createSchedule() }
         if version < 4 { try createNutrition() }
         if version < 5 { try createGoals() }
+        if version < 6 { try createStreak() }
     }
 
     private func createTables() throws {
@@ -123,6 +124,65 @@ final class Database {
         }
     }
 
+    private func createStreak() throws {
+        try transaction {
+            // The calendar day each workout or food was logged on, fixed when first saved so travel doesn't move it.
+            try run("CREATE TABLE activity_days (id TEXT PRIMARY KEY, day INTEGER NOT NULL)")
+            // Which weekdays needed logging, from each day the schedule changed, so edits don't rewrite the past.
+            try run("CREATE TABLE schedule_history (from_day INTEGER PRIMARY KEY, required INTEGER NOT NULL)")
+            let logged = try query("""
+                SELECT id, date FROM food_entries UNION ALL SELECT id, start_date FROM sessions
+                """) { row in (text(row, 0), date(row, 1)) }
+            for (id, date) in logged { try stamp(id, date) }
+            // The current schedule is all that is known about earlier weeks.
+            try run("INSERT INTO schedule_history VALUES (0, ?)", [.int(Streak.requiredMask(try loadSchedule()))])
+            try run("PRAGMA user_version = 6")
+        }
+    }
+
+    // MARK: Streak
+
+    private func stamp(_ id: String, _ date: Date) throws {
+        try run("INSERT OR IGNORE INTO activity_days VALUES (?, ?)", [.text(id), .int(Streak.dayNumber(date))])
+    }
+
+    private func unstamp(_ id: UUID) throws {
+        try run("DELETE FROM activity_days WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    func loadActivityDays() throws -> Set<Int> {
+        Set(try query("SELECT DISTINCT day FROM activity_days") { Int(sqlite3_column_int64($0, 0)) })
+    }
+
+    /// Oldest first.
+    func loadScheduleHistory() throws -> [ScheduleEra] {
+        try query("SELECT from_day, required FROM schedule_history ORDER BY from_day") { row in
+            ScheduleEra(from: Int(sqlite3_column_int64(row, 0)), required: Int(sqlite3_column_int64(row, 1)))
+        }
+    }
+
+    func loadStreakMemory() throws -> StreakMemory? { try loadSetting("streak_memory") }
+    func saveStreakMemory(_ memory: StreakMemory) throws { try saveSetting("streak_memory", memory) }
+    func loadStreakSummary() throws -> StreakSummary? { try loadSetting("streak_summary") }
+
+    func saveStreakSummary(_ summary: StreakSummary?) throws {
+        if let summary {
+            try saveSetting("streak_summary", summary)
+        } else {
+            try run("DELETE FROM settings WHERE key = 'streak_summary'")
+        }
+    }
+
+    private func loadSetting<T: Decodable>(_ key: String) throws -> T? {
+        try query("SELECT value FROM settings WHERE key = ?", [.text(key)]) { text($0, 0) }
+            .first.flatMap { try? JSONDecoder().decode(T.self, from: Data($0.utf8)) }
+    }
+
+    private func saveSetting<T: Encodable>(_ key: String, _ value: T) throws {
+        let json = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+        try run("INSERT OR REPLACE INTO settings VALUES (?, ?)", [.text(key), .text(json)])
+    }
+
     // MARK: Goals
 
     func loadGoals() throws -> [Goal] {
@@ -178,15 +238,21 @@ final class Database {
 
     func saveFoodEntry(_ e: FoodEntry) throws {
         let n = e.food.perServing
-        try run("INSERT OR REPLACE INTO food_entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [.text(e.id.uuidString), .real(e.date.timeIntervalSince1970), .text(e.meal.rawValue),
-                 .real(e.servings), .text(e.food.id), .text(e.food.name), .text(e.food.brand),
-                 .text(e.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
-                 .text(e.food.source)])
+        try transaction {
+            try run("INSERT OR REPLACE INTO food_entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [.text(e.id.uuidString), .real(e.date.timeIntervalSince1970), .text(e.meal.rawValue),
+                     .real(e.servings), .text(e.food.id), .text(e.food.name), .text(e.food.brand),
+                     .text(e.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
+                     .text(e.food.source)])
+            try stamp(e.id.uuidString, e.date)
+        }
     }
 
     func deleteFoodEntry(_ id: UUID) throws {
-        try run("DELETE FROM food_entries WHERE id = ?", [.text(id.uuidString)])
+        try transaction {
+            try run("DELETE FROM food_entries WHERE id = ?", [.text(id.uuidString)])
+            try unstamp(id)
+        }
     }
 
     /// Most recently used first.
@@ -238,6 +304,8 @@ final class Database {
             for (day, id) in schedule {
                 try run("INSERT INTO schedule VALUES (?, ?)", [.int(day), .text(id.uuidString)])
             }
+            try run("INSERT OR REPLACE INTO schedule_history VALUES (?, ?)",
+                    [.int(Streak.dayNumber(Date())), .int(Streak.requiredMask(schedule))])
         }
     }
 
@@ -319,12 +387,14 @@ final class Database {
         try transaction {
             for id in before.keys where !kept.contains(id) {
                 try run("DELETE FROM sessions WHERE id = ?", [.text(id.uuidString)])
+                try unstamp(id)
             }
             for s in history where before[s.id] != s {
                 try run("DELETE FROM sessions WHERE id = ?", [.text(s.id.uuidString)])
                 try run("INSERT INTO sessions VALUES (?, ?, ?, ?)",
                         [.text(s.id.uuidString), .text(s.name), .real(s.startDate.timeIntervalSince1970),
                          .real(s.endDate?.timeIntervalSince1970)])
+                try stamp(s.id.uuidString, s.startDate)
                 for (position, set) in s.sets.enumerated() {
                     try run("INSERT INTO logged_sets VALUES (?, ?, ?, ?, ?, ?, ?)",
                             [.text(s.id.uuidString), .text(set.id.uuidString), .text(set.exerciseName),
