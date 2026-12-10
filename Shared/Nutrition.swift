@@ -52,6 +52,16 @@ struct Food: Codable, Identifiable, Hashable {
     var perServing: Nutrients = .zero
     /// "off" for Open Food Facts, "custom" for foods the user made.
     var source: String = "custom"
+    /// Weight of one serving in grams, when known. Older saved foods don't have it.
+    var servingGrams: Double?
+
+    /// Grams in one serving: the stored weight, else a "(240 g)" or "100 g" style amount in the label.
+    var gramsPerServing: Double? {
+        if let servingGrams, servingGrams > 0 { return servingGrams }
+        guard let match = servingLabel.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*g\b/),
+              let value = Double(match.1.replacingOccurrences(of: ",", with: ".")), value > 0 else { return nil }
+        return value
+    }
 }
 
 /// One thing eaten. Values are copied from the food, so editing or deleting a food never rewrites history.

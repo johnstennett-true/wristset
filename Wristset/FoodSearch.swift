@@ -58,7 +58,8 @@ enum FoodSearch {
             let brand = brands?.first.map { $0.replacingOccurrences(of: #"^[a-z]{2}:"#, with: "",
                                                                      options: .regularExpression) } ?? ""
             return Food(id: "off:\(code)", name: name, brand: brand.replacingOccurrences(of: "-", with: " ").capitalized,
-                        servingLabel: label, perServing: per100 * ((grams ?? 100) / 100), source: "off")
+                        servingLabel: label, perServing: per100 * ((grams ?? 100) / 100), source: "off",
+                        servingGrams: grams ?? 100)
         }
     }
 

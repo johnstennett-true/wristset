@@ -320,19 +320,27 @@ struct FoodAmountView: View {
     let button: String
     let onSubmit: (Double, Meal) -> Void
 
+    private enum Field { case servings, grams }
+
     @State private var servingsText: String
+    @State private var gramsText: String
     @State private var meal: Meal
+    @FocusState private var focus: Field?
 
     init(food: Food, servings: Double, meal: Meal, button: String, onSubmit: @escaping (Double, Meal) -> Void) {
         self.food = food
         self.button = button
         self.onSubmit = onSubmit
         _servingsText = State(initialValue: servings.formatted(.number.grouping(.never)))
+        _gramsText = State(initialValue: food.gramsPerServing
+            .map { ($0 * servings).formatted(.number.precision(.fractionLength(0...1)).grouping(.never)) } ?? "")
         _meal = State(initialValue: meal)
     }
 
+    private func parse(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
+
     private var servings: Double? {
-        let value = Double(servingsText.replacingOccurrences(of: ",", with: "."))
+        let value = parse(servingsText)
         return value.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil }
     }
 
@@ -346,6 +354,25 @@ struct FoodAmountView: View {
                 LabeledContent("Servings") {
                     TextField("1", text: $servingsText)
                         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        .focused($focus, equals: .servings)
+                        .onChange(of: servingsText) {
+                            guard focus == .servings, let per = food.gramsPerServing, let s = parse(servingsText) else { return }
+                            gramsText = (s * per).formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+                        }
+                }
+                if let per = food.gramsPerServing {
+                    LabeledContent("Grams") {
+                        HStack {
+                            TextField("g", text: $gramsText)
+                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                                .focused($focus, equals: .grams)
+                                .onChange(of: gramsText) {
+                                    guard focus == .grams, let g = parse(gramsText) else { return }
+                                    servingsText = (g / per).formatted(.number.precision(.fractionLength(0...3)).grouping(.never))
+                                }
+                            Text("g").foregroundStyle(.secondary)
+                        }
+                    }
                 }
                 LabeledContent("1 serving", value: food.servingLabel)
                 Picker("Meal", selection: $meal) { ForEach(Meal.allCases) { Text($0.title).tag($0) } }
@@ -378,6 +405,7 @@ struct CustomFoodView: View {
     @State private var name = ""
     @State private var brand = ""
     @State private var serving = "1 serving"
+    @State private var servingGrams = ""
     @State private var calories = ""
     @State private var protein = ""
     @State private var carbs = ""
@@ -390,6 +418,7 @@ struct CustomFoodView: View {
     private var valid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
             && number(calories) != nil && !calories.isEmpty
+            && number(servingGrams) != nil
             && number(protein) != nil && number(carbs) != nil && number(fat) != nil
     }
 
@@ -398,7 +427,8 @@ struct CustomFoodView: View {
             Section("Food") {
                 TextField("Name", text: $name)
                 TextField("Brand (optional)", text: $brand)
-                TextField("Serving size, e.g. 1 cup (240 g)", text: $serving)
+                TextField("Serving size, e.g. 1 cup", text: $serving)
+                field("Serving weight", unit: "g", text: $servingGrams)
             }
             Section("Nutrition per serving") {
                 field("Calories", unit: "kcal", text: $calories)
@@ -418,7 +448,8 @@ struct CustomFoodView: View {
                                         servingLabel: serving.trimmingCharacters(in: .whitespaces).isEmpty ? "1 serving" : serving,
                                         perServing: Nutrients(calories: number(calories) ?? 0, protein: number(protein) ?? 0,
                                                               carbs: number(carbs) ?? 0, fat: number(fat) ?? 0),
-                                        source: "custom"))
+                                        source: "custom",
+                                        servingGrams: number(servingGrams).flatMap { $0 > 0 ? $0 : nil }))
                     dismiss()
                 }
                 .disabled(!valid)
