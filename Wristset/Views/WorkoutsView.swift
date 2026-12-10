@@ -11,6 +11,8 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
+                StreakSection()
+
                 ScheduleSection { planning = PlanningDay(day: $0) }
 
                 Section("This Week") {
@@ -18,7 +20,6 @@ struct WorkoutsView: View {
                         StatView(value: "\(store.history.thisWeek.count)", label: "Workouts")
                         StatView(value: store.unit.format(kg: store.history.thisWeek.reduce(0) { $0 + $1.totalVolumeKg }),
                                  label: "Volume")
-                        StatView(value: "\(store.history.weekStreak) wk", label: "Streak")
                     }
                     .padding(.vertical, 4)
                 }

@@ -77,12 +77,14 @@ targets:
     platform: iOS
     sources:
       - WristsetTests
+      - Shared/Database.swift
       - Shared/ExerciseCatalog.swift
       - Shared/Goals.swift
       - Shared/LiveWorkout.swift
       - Shared/Models.swift
       - Shared/Nutrition.swift
       - Shared/Reminders.swift
+      - Shared/Streak.swift
       - Shared/WorkoutImport.swift
     scheme:
       testTargets: [WristsetTests]

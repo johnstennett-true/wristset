@@ -45,7 +45,8 @@ the text you type to [Open Food Facts](https://world.openfoodfacts.org).
 | **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
 | **Workout reminders** | An optional notification on planned days, skipped once you've trained. Scheduled on the iPhone, with no server. |
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
-| **History and stats** | Weekly volume chart, month-grouped history, streaks. |
+| **History and stats** | Weekly volume chart and month-grouped history. |
+| **Daily streak** | Finish a workout or log food to count the day. Rest days don't break it. Animated celebrations and haptics on both devices. |
 | **Calorie tracker** | Search a free food database, log meals, and track calories and macros against a daily goal, with 7 and 30 day trends. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
@@ -101,6 +102,9 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
   are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.
+- **Streak**: the rules are pure functions in `Shared/Streak.swift`. Each item's calendar day and each schedule change
+  are saved, so time zones and later edits don't rewrite the past. The iPhone sends the Watch a summary. In debug
+  builds, launch with `-streakDemo 30` to preview a celebration.
 - **Apple Health**: permission to save workouts only. Nothing is read.
 - **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support).
 

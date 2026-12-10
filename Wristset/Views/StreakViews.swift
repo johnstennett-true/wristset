@@ -1,0 +1,125 @@
+import SwiftUI
+
+/// The streak card at the top of the Workouts tab.
+struct StreakSection: View {
+    @EnvironmentObject var streak: StreakStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// While a lost run is rolling down to zero.
+    @State private var fallingFrom: Int?
+    @State private var smoke = false
+
+    private var snapshot: StreakSnapshot { streak.snapshot }
+    private var count: Int { fallingFrom ?? snapshot.current }
+
+    var body: some View {
+        Section {
+            // Re-checked each minute, for the evening warning.
+            TimelineView(.everyMinute) { context in
+                let atRisk = isAtRisk(context.date)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 14) {
+                        flame(atRisk: atRisk)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(count)")
+                                .font(.system(.largeTitle, design: .rounded).weight(.heavy))
+                                .monospacedDigit()
+                                .contentTransition(.numericText(value: Double(count)))
+                            Text("day streak").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if snapshot.best > 0 {
+                            VStack(alignment: .trailing, spacing: 0) {
+                                Text("\(snapshot.best)")
+                                    .font(.system(.title2, design: .rounded).weight(.semibold)).monospacedDigit()
+                                Text("best").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    WeekDots(week: snapshot.week)
+                    status(atRisk: atRisk)
+                }
+                .padding(.vertical, 6)
+            }
+        }
+        .task(id: snapshot.broken) { await showBreak() }
+    }
+
+    private func isAtRisk(_ now: Date) -> Bool {
+        snapshot.current > 0 && snapshot.todayRequired && !snapshot.todayActive
+            && Calendar.current.component(.hour, from: now) >= 18
+    }
+
+    private func flame(atRisk: Bool) -> some View {
+        StreakFlame(size: 46, lit: count > 0, gold: snapshot.current >= 50,
+                    flickers: snapshot.todayActive)
+            .phaseAnimator(atRisk && !reduceMotion ? [false, true] : [false]) { view, low in
+                view.scaleEffect(low ? 0.86 : 1, anchor: .bottom).opacity(low ? 0.7 : 1)
+            } animation: { _ in .easeInOut(duration: 1.1) }
+            .overlay(alignment: .top) {
+                Image(systemName: "smoke.fill")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                    .offset(y: smoke ? -26 : 0)
+                    .scaleEffect(smoke ? 1.5 : 0.6)
+                    .opacity(smoke || fallingFrom == nil ? 0 : 0.9)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    private func status(atRisk: Bool) -> some View {
+        let (symbol, text, color): (String, String, Color) = if snapshot.todayActive {
+            ("checkmark.circle.fill", "Today's in the books.", .green)
+        } else if atRisk {
+            ("clock.badge.exclamationmark.fill", "Log food or a workout by midnight to keep it.", .orange)
+        } else if !snapshot.todayRequired {
+            ("moon.fill", "Rest day. Your streak is safe.", .secondary)
+        } else if snapshot.current > 0 {
+            ("flame", "Log food or a workout today.", .secondary)
+        } else if let broken = snapshot.broken, broken.length >= 3 {
+            ("arrow.counterclockwise", "Your \(broken.length)-day streak ended. Log anything to start again.", .secondary)
+        } else {
+            ("flame", "Log food or a workout to start a streak.", .secondary)
+        }
+        return Label {
+            Text(text).foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(color)
+        }
+        .font(.subheadline)
+    }
+
+    /// Shown once: the flame goes out with a puff of smoke and the number runs down.
+    private func showBreak() async {
+        guard let broken = Streak.unseenBreak(snapshot, memory: streak.memory) else { return }
+        guard !reduceMotion else { return streak.acknowledgeBreak() }
+        fallingFrom = broken.length
+        smoke = false
+        try? await Task.sleep(for: .milliseconds(700))
+        guard !Task.isCancelled else { return fallingFrom = nil }
+        withAnimation(.easeOut(duration: 1.2)) { smoke = true }
+        withAnimation(.snappy(duration: 0.8)) { fallingFrom = 0 }
+        try? await Task.sleep(for: .milliseconds(1300))
+        fallingFrom = nil
+        if !Task.isCancelled { streak.acknowledgeBreak() }
+    }
+}
+
+/// The flame and count, for screens without the full card.
+struct StreakChip: View {
+    @EnvironmentObject var streak: StreakStore
+
+    var body: some View {
+        if streak.snapshot.current > 0 {
+            HStack(spacing: 2) {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(streak.snapshot.todayActive ? Color.orange : Color.secondary)
+                    .symbolEffect(.bounce, value: streak.snapshot.todayActive)
+                Text("\(streak.snapshot.current)")
+                    .font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit()
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Streak: \(streak.snapshot.current) days")
+        }
+    }
+}

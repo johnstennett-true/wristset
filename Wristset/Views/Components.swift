@@ -64,16 +64,4 @@ extension Array where Element == WorkoutSession {
     var thisWeek: [WorkoutSession] {
         filter { Calendar.current.isDate($0.startDate, equalTo: .now, toGranularity: .weekOfYear) }
     }
-
-    /// Consecutive weeks with at least one workout. An empty current week doesn't break the run yet.
-    var weekStreak: Int {
-        let cal = Calendar.current
-        let weeks = Set(compactMap { cal.dateInterval(of: .weekOfYear, for: $0.startDate)?.start })
-        guard var week = cal.dateInterval(of: .weekOfYear, for: .now)?.start else { return 0 }
-        func previous(_ d: Date) -> Date { cal.date(byAdding: .weekOfYear, value: -1, to: d) ?? .distantPast }
-        if !weeks.contains(week) { week = previous(week) }
-        var count = 0
-        while weeks.contains(week) { count += 1; week = previous(week) }
-        return count
-    }
 }
