@@ -50,12 +50,14 @@ struct StreakSection: View {
             && Calendar.current.component(.hour, from: now) >= 18
     }
 
+    /// Kept still: an endless animation in a List row redraws every frame and makes scrolling hitch.
+    /// The flickering flame is saved for the celebrations, where nothing scrolls.
     private func flame(atRisk: Bool) -> some View {
-        StreakFlame(size: 46, lit: count > 0, gold: snapshot.current >= 50,
-                    flickers: snapshot.todayActive)
-            .phaseAnimator(atRisk && !reduceMotion ? [false, true] : [false]) { view, low in
-                view.scaleEffect(low ? 0.86 : 1, anchor: .bottom).opacity(low ? 0.7 : 1)
-            } animation: { _ in .easeInOut(duration: 1.1) }
+        StreakFlame(size: 46, lit: count > 0, gold: snapshot.current >= 50)
+            // A low flame in the evening; it settles once instead of pulsing.
+            .scaleEffect(atRisk ? 0.86 : 1, anchor: .bottom)
+            .opacity(atRisk ? 0.7 : 1)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: atRisk)
             .overlay(alignment: .top) {
                 Image(systemName: "smoke.fill")
                     .font(.title2)
