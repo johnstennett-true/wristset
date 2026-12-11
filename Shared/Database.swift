@@ -119,8 +119,12 @@ final class Database {
     private func addServingGrams() throws {
         try transaction {
             // Weight of one serving in grams, so the Grams field works after a relaunch. NULL when unknown.
-            try run("ALTER TABLE foods ADD COLUMN serving_grams REAL")
-            try run("ALTER TABLE food_entries ADD COLUMN serving_grams REAL")
+            // Skip a column that is already there, so re-running this on a file reset to an older version is safe.
+            for table in ["foods", "food_entries"] {
+                if try !hasColumn(table, "serving_grams") {
+                    try run("ALTER TABLE \(table) ADD COLUMN serving_grams REAL")
+                }
+            }
             try run("PRAGMA user_version = 7")
         }
     }
@@ -499,6 +503,10 @@ final class Database {
 
     private func text(_ row: OpaquePointer, _ column: Int32) -> String {
         sqlite3_column_text(row, column).map { String(cString: $0) } ?? ""
+    }
+
+    private func hasColumn(_ table: String, _ column: String) throws -> Bool {
+        try query("SELECT name FROM pragma_table_info(?)", [.text(table)]) { text($0, 0) }.contains(column)
     }
 
     private func optionalDouble(_ row: OpaquePointer, _ column: Int32) -> Double? {
