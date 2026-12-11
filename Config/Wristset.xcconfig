@@ -1,0 +1,11 @@
+// Build settings for the iPhone app. project.yml points both configurations here.
+//
+// USDA_API_KEY is a free api.data.gov key for USDA FoodData Central food search. It goes into the app's
+// Info.plist as USDAAPIKey. Empty means the app searches Open Food Facts only.
+//
+// Never put the key in this file. Put it in Config/Secrets.xcconfig (ignored by git), one line:
+//     USDA_API_KEY = your-key
+// CI writes that file from its USDA_API_KEY secret (ci_scripts/ci_post_clone.sh, codemagic.yaml).
+USDA_API_KEY =
+
+#include? "Secrets.xcconfig"

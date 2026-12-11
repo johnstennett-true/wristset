@@ -21,6 +21,10 @@ targets:
       testTargets: [WristsetTests]
     dependencies:
       - target: WristsetWatch
+    # Holds USDA_API_KEY; the key itself goes in the git-ignored Config/Secrets.xcconfig.
+    configFiles:
+      Debug: Config/Wristset.xcconfig
+      Release: Config/Wristset.xcconfig
     entitlements:
       path: Wristset/Wristset.entitlements
       properties:
@@ -33,6 +37,7 @@ targets:
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
         CFBundleDisplayName: Wristset
+        USDAAPIKey: $(USDA_API_KEY)
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         CFBundleURLTypes:
@@ -77,6 +82,7 @@ targets:
     platform: iOS
     sources:
       - WristsetTests
+      - Wristset/FoodSearch.swift
       - Shared/Database.swift
       - Shared/ExerciseCatalog.swift
       - Shared/Goals.swift

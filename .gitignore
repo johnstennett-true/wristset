@@ -13,4 +13,6 @@ build/
 # Local
 .DS_Store
 *.env
+# Holds the USDA FoodData Central API key; see Config/Wristset.xcconfig.
+Config/Secrets.xcconfig
 .claude/

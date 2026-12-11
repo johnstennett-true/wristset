@@ -50,7 +50,7 @@ struct Food: Codable, Identifiable, Hashable {
     /// What one serving is, for example "1 cup (240 g)".
     var servingLabel: String = "1 serving"
     var perServing: Nutrients = .zero
-    /// "off" for Open Food Facts, "custom" for foods the user made.
+    /// "usda" for USDA FoodData Central, "off" for Open Food Facts, "custom" for foods the user made.
     var source: String = "custom"
     /// Weight of one serving in grams, when known. Older saved foods don't have it.
     var servingGrams: Double?

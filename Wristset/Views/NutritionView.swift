@@ -251,13 +251,13 @@ struct AddFoodView: View {
             Section { Label(problem, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary) }
         } else if searched.isEmpty {
             Section {
-                Text("Search for a food, then tap it to log it. Results come from Open Food Facts, a free community database.")
+                Text("Search for a food, then tap it to log it. Results come from USDA FoodData Central, with Open Food Facts as a backup.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         } else if results.isEmpty {
             Section { Text("No foods found for “\(searched)”.").foregroundStyle(.secondary) }
         } else {
-            Section("Open Food Facts") { foodRows(results) }
+            Section(results.first.map(FoodSearch.sourceName) ?? "Results") { foodRows(results) }
         }
     }
 
