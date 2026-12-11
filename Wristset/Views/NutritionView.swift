@@ -64,10 +64,14 @@ struct NutritionView: View {
             .sheet(item: $editing) { entry in
                 NavigationStack {
                     FoodAmountView(food: entry.food, servings: entry.servings, meal: entry.meal,
-                                   button: "Save") { servings, meal in
+                                   button: "Save") { food, servings, meal in
                         var e = entry
                         e.servings = servings
                         e.meal = meal
+                        if food != entry.food {
+                            e.food = food
+                            nutrition.save(food)
+                        }
                         nutrition.update(e)
                         editing = nil
                     }
@@ -276,7 +280,7 @@ struct AddFoodView: View {
     private func foodRows(_ foods: [Food], deletable: Bool = false) -> some View {
         ForEach(foods) { food in
             NavigationLink {
-                FoodAmountView(food: food, servings: 1, meal: meal, button: "Log Food") { servings, meal in
+                FoodAmountView(food: food, servings: 1, meal: meal, button: "Log Food") { food, servings, meal in
                     nutrition.log(food, servings: servings, meal: meal, on: day)
                     dismiss()
                 }
@@ -315,26 +319,38 @@ struct AddFoodView: View {
 }
 
 /// How much was eaten, with the nutrition for that amount.
+/// Changing the serving weight updates the food itself, so it's remembered next time.
 struct FoodAmountView: View {
-    let food: Food
     let button: String
-    let onSubmit: (Double, Meal) -> Void
+    /// Called with the food (with any new serving weight), the servings eaten and the meal.
+    let onSubmit: (Food, Double, Meal) -> Void
 
-    private enum Field { case servings, grams }
+    private enum Field { case servings, grams, servingWeight }
 
+    /// The food as it came in. A new serving weight is always worked out from this one, so typing "4" and
+    /// then "40" doesn't scale the nutrition twice.
+    private let original: Food
+    @State private var food: Food
     @State private var servingsText: String
     @State private var gramsText: String
+    @State private var servingWeightText: String
     @State private var meal: Meal
     @FocusState private var focus: Field?
 
-    init(food: Food, servings: Double, meal: Meal, button: String, onSubmit: @escaping (Double, Meal) -> Void) {
-        self.food = food
+    init(food: Food, servings: Double, meal: Meal, button: String,
+         onSubmit: @escaping (Food, Double, Meal) -> Void) {
         self.button = button
         self.onSubmit = onSubmit
+        original = food
+        _food = State(initialValue: food)
         _servingsText = State(initialValue: servings.formatted(.number.grouping(.never)))
-        _gramsText = State(initialValue: food.gramsPerServing
-            .map { ($0 * servings).formatted(.number.precision(.fractionLength(0...1)).grouping(.never)) } ?? "")
+        _gramsText = State(initialValue: food.gramsPerServing.map { Self.format($0 * servings) } ?? "")
+        _servingWeightText = State(initialValue: food.gramsPerServing.map { Self.format($0) } ?? "")
         _meal = State(initialValue: meal)
+    }
+
+    private static func format(_ grams: Double) -> String {
+        grams.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
     }
 
     private func parse(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
@@ -357,7 +373,7 @@ struct FoodAmountView: View {
                         .focused($focus, equals: .servings)
                         .onChange(of: servingsText) {
                             guard focus == .servings, let per = food.gramsPerServing, let s = parse(servingsText) else { return }
-                            gramsText = (s * per).formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+                            gramsText = Self.format(s * per)
                         }
                 }
                 if let per = food.gramsPerServing {
@@ -374,7 +390,23 @@ struct FoodAmountView: View {
                         }
                     }
                 }
-                LabeledContent("1 serving", value: food.servingLabel)
+                // A label like "1 bar (40 g)" says what a serving is; one that's only a weight repeats the field below.
+                if !food.servingLabel.isPlainWeight {
+                    LabeledContent("1 serving", value: food.servingLabel)
+                }
+                LabeledContent("Serving weight") {
+                    HStack {
+                        TextField("g", text: $servingWeightText)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            .focused($focus, equals: .servingWeight)
+                            .onChange(of: servingWeightText) {
+                                guard focus == .servingWeight, let w = parse(servingWeightText), w > 0, w <= 5000 else { return }
+                                food = original.withServingGrams(w)
+                                if let s = servings { gramsText = Self.format(s * w) }
+                            }
+                        Text("g").foregroundStyle(.secondary)
+                    }
+                }
                 Picker("Meal", selection: $meal) { ForEach(Meal.allCases) { Text($0.title).tag($0) } }
             }
             Section("Nutrition") {
@@ -386,7 +418,7 @@ struct FoodAmountView: View {
             }
             .monospacedDigit()
             Section {
-                Button(button) { if let servings { onSubmit(servings, meal) } }
+                Button(button) { if let servings { onSubmit(food, servings, meal) } }
                     .disabled(servings == nil)
                     .frame(maxWidth: .infinity)
                     .fontWeight(.semibold)

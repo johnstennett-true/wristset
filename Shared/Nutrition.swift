@@ -58,9 +58,37 @@ struct Food: Codable, Identifiable, Hashable {
     /// Grams in one serving: the stored weight, else a "(240 g)" or "100 g" style amount in the label.
     var gramsPerServing: Double? {
         if let servingGrams, servingGrams > 0 { return servingGrams }
-        guard let match = servingLabel.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*g\b/),
+        return Food.grams(in: servingLabel)
+    }
+
+    /// The first gram amount in a serving description, such as 40 in "1 bar (40 g)", "40g" or "28 grams".
+    static func grams(in text: String) -> Double? {
+        guard let match = text.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(?:grams?|gr|g)\b/.ignoresCase()),
               let value = Double(match.1.replacingOccurrences(of: ",", with: ".")), value > 0 else { return nil }
         return value
+    }
+
+    /// This food with one serving weighing `grams`. When the old weight is known the nutrition is scaled to
+    /// match, so calories per gram stay the same; otherwise the nutrition is kept as one serving.
+    func withServingGrams(_ grams: Double) -> Food {
+        guard grams > 0 else { return self }
+        var food = self
+        if let old = gramsPerServing, old > 0 {
+            food.perServing = perServing * (grams / old)
+        }
+        food.servingGrams = grams
+        // A label that is only a weight, like the "100 g" fallback, would now be wrong.
+        if servingLabel.isPlainWeight {
+            food.servingLabel = "\(grams.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))) g"
+        }
+        return food
+    }
+}
+
+extension String {
+    /// True for a serving description that is only a weight, like "100 g".
+    var isPlainWeight: Bool {
+        wholeMatch(of: /\s*\d+(?:[.,]\d+)?\s*(?:grams?|gr|g)\s*/.ignoresCase()) != nil
     }
 }
 

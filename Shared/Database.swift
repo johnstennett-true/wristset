@@ -35,6 +35,7 @@ final class Database {
         if version < 4 { try createNutrition() }
         if version < 5 { try createGoals() }
         if version < 6 { try createStreak() }
+        if version < 7 { try addServingGrams() }
     }
 
     private func createTables() throws {
@@ -112,6 +113,19 @@ final class Database {
                 """)
             try run("CREATE INDEX food_entries_date ON food_entries(date)")
             try run("PRAGMA user_version = 4")
+        }
+    }
+
+    private func addServingGrams() throws {
+        try transaction {
+            // Weight of one serving in grams, so the Grams field works after a relaunch. NULL when unknown.
+            // Skip a column that is already there, so re-running this on a file reset to an older version is safe.
+            for table in ["foods", "food_entries"] {
+                if try !hasColumn(table, "serving_grams") {
+                    try run("ALTER TABLE \(table) ADD COLUMN serving_grams REAL")
+                }
+            }
+            try run("PRAGMA user_version = 7")
         }
     }
 
@@ -222,7 +236,7 @@ final class Database {
     func loadFoodEntries() throws -> [FoodEntry] {
         try query("""
             SELECT id, date, meal, servings, food_id, name, brand, serving_label,
-                   calories, protein, carbs, fat, source
+                   calories, protein, carbs, fat, source, serving_grams
             FROM food_entries ORDER BY date DESC
             """) { row in
             FoodEntry(id: uuid(row, 0), date: date(row, 1), meal: Meal(rawValue: text(row, 2)) ?? .snacks,
@@ -231,7 +245,7 @@ final class Database {
                                                        protein: sqlite3_column_double(row, 9),
                                                        carbs: sqlite3_column_double(row, 10),
                                                        fat: sqlite3_column_double(row, 11)),
-                                 source: text(row, 12)),
+                                 source: text(row, 12), servingGrams: optionalDouble(row, 13)),
                       servings: sqlite3_column_double(row, 3))
         }
     }
@@ -239,11 +253,15 @@ final class Database {
     func saveFoodEntry(_ e: FoodEntry) throws {
         let n = e.food.perServing
         try transaction {
-            try run("INSERT OR REPLACE INTO food_entries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            try run("""
+                INSERT OR REPLACE INTO food_entries (id, date, meal, servings, food_id, name, brand, serving_label,
+                    calories, protein, carbs, fat, source, serving_grams)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
                     [.text(e.id.uuidString), .real(e.date.timeIntervalSince1970), .text(e.meal.rawValue),
                      .real(e.servings), .text(e.food.id), .text(e.food.name), .text(e.food.brand),
                      .text(e.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
-                     .text(e.food.source)])
+                     .text(e.food.source), .real(e.food.servingGrams)])
             try stamp(e.id.uuidString, e.date)
         }
     }
@@ -258,22 +276,26 @@ final class Database {
     /// Most recently used first.
     func loadFoods() throws -> [Food] {
         try query("""
-            SELECT id, name, brand, serving_label, calories, protein, carbs, fat, source
+            SELECT id, name, brand, serving_label, calories, protein, carbs, fat, source, serving_grams
             FROM foods ORDER BY last_used DESC
             """) { row in
             Food(id: text(row, 0), name: text(row, 1), brand: text(row, 2), servingLabel: text(row, 3),
                  perServing: Nutrients(calories: sqlite3_column_double(row, 4), protein: sqlite3_column_double(row, 5),
                                        carbs: sqlite3_column_double(row, 6), fat: sqlite3_column_double(row, 7)),
-                 source: text(row, 8))
+                 source: text(row, 8), servingGrams: optionalDouble(row, 9))
         }
     }
 
     func saveFood(_ f: Food, lastUsed: Date = Date()) throws {
         let n = f.perServing
-        try run("INSERT OR REPLACE INTO foods VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        try run("""
+            INSERT OR REPLACE INTO foods (id, name, brand, serving_label, calories, protein, carbs, fat, source,
+                last_used, serving_grams)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
                 [.text(f.id), .text(f.name), .text(f.brand), .text(f.servingLabel), .real(n.calories),
                  .real(n.protein), .real(n.carbs), .real(n.fat), .text(f.source),
-                 .real(lastUsed.timeIntervalSince1970)])
+                 .real(lastUsed.timeIntervalSince1970), .real(f.servingGrams)])
     }
 
     func deleteFood(_ id: String) throws {
@@ -481,6 +503,14 @@ final class Database {
 
     private func text(_ row: OpaquePointer, _ column: Int32) -> String {
         sqlite3_column_text(row, column).map { String(cString: $0) } ?? ""
+    }
+
+    private func hasColumn(_ table: String, _ column: String) throws -> Bool {
+        try query("SELECT name FROM pragma_table_info(?)", [.text(table)]) { text($0, 0) }.contains(column)
+    }
+
+    private func optionalDouble(_ row: OpaquePointer, _ column: Int32) -> Double? {
+        sqlite3_column_type(row, column) == SQLITE_NULL ? nil : sqlite3_column_double(row, column)
     }
 
     private func uuid(_ row: OpaquePointer, _ column: Int32) -> UUID {
