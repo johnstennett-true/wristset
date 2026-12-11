@@ -12,6 +12,8 @@
 #      "ios_signing" with CERTIFICATE_PRIVATE_KEY (secure): the private key of
 #      the team's distribution certificate, the same one other apps use.
 #   4. The App Store Connect integration "TrueLabs LLC" is already set up.
+#   5. Food search: add USDA_API_KEY (secure), a free api.data.gov key, to the
+#      "ios_signing" group. Without it, releases search Open Food Facts only.
 
 definitions:
   scripts:
@@ -70,6 +72,13 @@ workflows:
           include: true
     scripts:
       - *generate_project
+      - name: Write food search key
+        script: |
+          if [ -n "$USDA_API_KEY" ]; then
+            printf 'USDA_API_KEY = %s\n' "$USDA_API_KEY" > Config/Secrets.xcconfig
+          else
+            echo "USDA_API_KEY not set; food search will use Open Food Facts only."
+          fi
       - name: Initialize keychain
         script: keychain initialize
       - name: Fetch signing files

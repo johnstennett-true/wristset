@@ -33,7 +33,8 @@
 Wristset is a native workout logger for iPhone and Apple Watch. Build templates, start a workout on your
 phone, and it opens on your watch so you can log sets without touching your phone. Everything is stored
 on-device. No account, no cloud, no third-party SDKs. The only network call is the optional food search, which sends just
-the text you type to [Open Food Facts](https://world.openfoodfacts.org).
+the text you type to [USDA FoodData Central](https://fdc.nal.usda.gov), or to
+[Open Food Facts](https://world.openfoodfacts.org) as a backup.
 
 ## Features
 
@@ -61,6 +62,17 @@ open Wristset.xcodeproj
 ```
 
 Then run the `Wristset` scheme on a paired iPhone and Watch.
+
+Food search uses a free [USDA FoodData Central key](https://fdc.nal.usda.gov/api-key-signup). Put it in
+`Config/Secrets.xcconfig`, which git ignores, then build:
+
+```bash
+echo 'USDA_API_KEY = your-key' > Config/Secrets.xcconfig
+```
+
+Without that file the app builds as usual and searches Open Food Facts only. CI writes the same file from a secret
+named `USDA_API_KEY`: an Xcode Cloud workflow environment variable (marked secret), or the Codemagic `ios_signing`
+group.
 
 `project.yml` signs with the TrueLabs LLC team (`net.truelabsllc.wristset`). To use another team, change
 `DEVELOPMENT_TEAM` and the bundle IDs. The watch ID must stay `<iOS ID>.watchkitapp`; also update
@@ -93,10 +105,11 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   template or mid-workout, or add your own.
 - **Weekly schedule**: plan a template or a rest day for each weekday. The Workouts screen shows the week, and the
   Watch shows today's workout at the top of its list.
-- **Nutrition**: food search uses [Open Food Facts](https://world.openfoodfacts.org) (free, open data, no account or API
-  key). Logged foods are copied into the entry, so history never changes if a food does. Anything missing can be added
-  as a custom food, and used foods appear under My Foods. Search lives in `Wristset/FoodSearch.swift`; swap that one file
-  to use another source such as USDA FoodData Central. Set the daily goal in Settings.
+- **Nutrition**: food search tries [USDA FoodData Central](https://fdc.nal.usda.gov) first (public domain, branded foods
+  come with their label serving size) and falls back to [Open Food Facts](https://world.openfoodfacts.org) when the
+  build has no key, USDA is unreachable or rate limited, or it finds nothing. Logged foods are copied into the entry, so
+  history never changes if a food does. Anything missing can be added as a custom food, and used foods appear under My
+  Foods. Search lives in `Wristset/FoodSearch.swift`. Set the daily goal in Settings.
 - **Reminders** are local notifications for the next 28 days (`Wristset/ReminderScheduler.swift`), rebuilt when the
   schedule or history changes and whenever the app opens.
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.

@@ -28,7 +28,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Nutrition")
                 } footer: {
-                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses Open Food Facts, a free community database (ODbL). Searches send only what you type.")
+                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses USDA FoodData Central, with Open Food Facts as a backup. Searches send only what you type.")
                 }
             }
             .navigationTitle("Settings")
