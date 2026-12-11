@@ -38,8 +38,8 @@ enum FoodSearch {
             // Some products store these as strings or leave them out.
             serving_quantity = (try? c.decode(Double.self, forKey: .serving_quantity))
                 ?? (try? c.decode(String.self, forKey: .serving_quantity)).flatMap(Double.init)
-            // Keep the numbers and drop anything else in the dictionary.
-            nutriments = (try? c.decode([String: Double?].self, forKey: .nutriments))?.compactMapValues { $0 }
+            // Keep the numbers and drop anything else, such as unit strings, without losing the rest.
+            nutriments = (try? c.decode([String: LossyNumber].self, forKey: .nutriments))?.compactMapValues(\.value)
         }
 
         /// nil when the product has no usable name or calories.
@@ -53,13 +53,24 @@ enum FoodSearch {
             } else {
                 return nil
             }
-            let grams = (serving_quantity ?? 0) > 0 ? serving_quantity : nil
-            let label = grams != nil ? (serving_size?.trimmedOrNil ?? "1 serving") : "100 g"
+            // The serving weight, from its own field or else from text like "1 bar (40 g)". 100 g only when neither has it.
+            let grams = (serving_quantity ?? 0) > 0 ? serving_quantity : serving_size.flatMap(Food.grams(in:))
+            let label = grams.map { g in serving_size?.trimmedOrNil ?? "\(g.formatted(.number.grouping(.never))) g" } ?? "100 g"
             let brand = brands?.first.map { $0.replacingOccurrences(of: #"^[a-z]{2}:"#, with: "",
                                                                      options: .regularExpression) } ?? ""
             return Food(id: "off:\(code)", name: name, brand: brand.replacingOccurrences(of: "-", with: " ").capitalized,
                         servingLabel: label, perServing: per100 * ((grams ?? 100) / 100), source: "off",
                         servingGrams: grams ?? 100)
+        }
+    }
+
+    /// A number that may arrive as a number or as text; anything else becomes nil instead of failing.
+    private struct LossyNumber: Decodable {
+        let value: Double?
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.singleValueContainer()
+            value = (try? c.decode(Double.self)) ?? (try? c.decode(String.self)).flatMap(Double.init)
         }
     }
 
