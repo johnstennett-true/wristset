@@ -54,6 +54,8 @@ struct Food: Codable, Identifiable, Hashable {
     var source: String = "custom"
     /// Weight of one serving in grams, when known. Older saved foods don't have it.
     var servingGrams: Double?
+    /// Ingredients for a saved meal, each copied from My Foods.
+    var ingredients: [FoodIngredient]? = nil
 
     /// Grams in one serving: the stored weight, else a "(240 g)" or "100 g" style amount in the label.
     var gramsPerServing: Double? {
@@ -83,6 +85,16 @@ struct Food: Codable, Identifiable, Hashable {
         }
         return food
     }
+
+    var ingredientsNutrition: Nutrients {
+        ingredients?.reduce(.zero) { $0 + $1.food.perServing * $1.servings } ?? .zero
+    }
+}
+
+struct FoodIngredient: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var food: Food
+    var servings: Double
 }
 
 extension String {
@@ -94,6 +106,17 @@ extension String {
 
 /// One thing eaten. Values are copied from the food, so editing or deleting a food never rewrites history.
 struct FoodEntry: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var date = Date()
+    var meal: Meal = .snacks
+    var food: Food
+    var servings: Double = 1
+
+    var total: Nutrients { food.perServing * servings }
+}
+
+/// A planned food, kept separate from the diary so planning doesn't count as eating.
+struct MealPlanEntry: Codable, Identifiable, Hashable {
     var id = UUID()
     var date = Date()
     var meal: Meal = .snacks

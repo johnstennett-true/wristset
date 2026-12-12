@@ -48,7 +48,7 @@ the text you type to [USDA FoodData Central](https://fdc.nal.usda.gov), or to
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
 | **History and stats** | Weekly volume chart and month-grouped history. |
 | **Daily streak** | Finish a workout or log food to count the day. Rest days don't break it. Animated celebrations and haptics on both devices. |
-| **Calorie tracker** | Search a free food database, log meals, and track calories and macros against a daily goal, with 7 and 30 day trends. |
+| **Calorie tracker** | Save foods and ingredient-based meals to My Foods, plan meals by day, log planned meals with one tap, and track calories and macros against a daily goal. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
 ## Build
@@ -108,8 +108,9 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 - **Nutrition**: food search tries [USDA FoodData Central](https://fdc.nal.usda.gov) first (public domain, branded foods
   come with their label serving size) and falls back to [Open Food Facts](https://world.openfoodfacts.org) when the
   build has no key, USDA is unreachable or rate limited, or it finds nothing. Logged foods are copied into the entry, so
-  history never changes if a food does. Anything missing can be added as a custom food, and used foods appear under My
-  Foods. Search lives in `Wristset/FoodSearch.swift`. Set the daily goal in Settings.
+  history never changes if a food does. Custom foods and meals made from My Foods ingredients are reusable in the diary
+  and the day-by-day meal plan. Planned items stay separate from eaten totals until logged. Search lives in
+  `Wristset/FoodSearch.swift`. Set the daily goal in Settings.
 - **Reminders** are local notifications for the next 28 days (`Wristset/ReminderScheduler.swift`), rebuilt when the
   schedule or history changes and whenever the app opens.
 - **Templates** live on the iPhone and sync to the watch over WatchConnectivity.
