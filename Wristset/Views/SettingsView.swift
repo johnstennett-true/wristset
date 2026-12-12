@@ -28,7 +28,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Nutrition")
                 } footer: {
-                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses USDA FoodData Central, with Open Food Facts as a backup. Searches send only what you type.")
+                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses USDA branded and survey foods, with Open Food Facts as a backup. Search terms and scanned product barcodes are sent to those databases; no other health data is shared.")
                 }
             }
             .navigationTitle("Settings")
