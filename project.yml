@@ -36,6 +36,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSHealthUpdateUsageDescription: Saves your strength workouts to Apple Health and runs them on your Apple Watch.
         NSHealthShareUsageDescription: Wristset only saves workouts; it doesn't read your health data.
+        NSCameraUsageDescription: Scan a food barcode to look up its nutrition information.
         CFBundleDisplayName: Wristset
         USDAAPIKey: $(USDA_API_KEY)
         ITSAppUsesNonExemptEncryption: false

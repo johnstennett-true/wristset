@@ -42,6 +42,16 @@ enum FoodSearch {
     static func usdaFoods(from data: Data) throws -> [Food] {
         try USDA.foods(from: data)
     }
+
+    /// Looks up a scanned product barcode in Open Food Facts.
+    static func searchBarcode(_ barcode: String) async throws -> Food? {
+        try await OpenFoodFacts.food(barcode: barcode)
+    }
+
+    /// Decodes a saved Open Food Facts product response without making a network request.
+    static func openFoodFactsBarcodeFood(from data: Data) throws -> Food? {
+        try OpenFoodFacts.food(fromBarcodeResponse: data)
+    }
 }
 
 /// USDA FoodData Central (fdc.nal.usda.gov): public domain (CC0). Branded foods carry the label's serving size;
@@ -217,10 +227,16 @@ private enum USDA {
 /// Open Food Facts (openfoodfacts.org): a free, open food database (ODbL) that needs no account or API key.
 private enum OpenFoodFacts {
     private static let endpoint = "https://search.openfoodfacts.org/search"
+    private static let productEndpoint = "https://world.openfoodfacts.org/api/v2/product"
     private static let fields = "code,product_name,product_name_en,brands,serving_size,serving_quantity,nutriments"
 
     private struct Response: Decodable {
         let hits: [Hit]
+    }
+
+    private struct ProductResponse: Decodable {
+        let status: Int?
+        let product: Hit?
     }
 
     private struct Hit: Decodable {
@@ -241,7 +257,8 @@ private enum OpenFoodFacts {
             code = try? c.decode(String.self, forKey: .code)
             product_name = try? c.decode(String.self, forKey: .product_name)
             product_name_en = try? c.decode(String.self, forKey: .product_name_en)
-            brands = try? c.decode([String].self, forKey: .brands)
+            brands = (try? c.decode([String].self, forKey: .brands))
+                ?? (try? c.decode(String.self, forKey: .brands))?.split(separator: ",").map(String.init)
             serving_size = try? c.decode(String.self, forKey: .serving_size)
             // Some products store these as strings or leave them out.
             serving_quantity = (try? c.decode(Double.self, forKey: .serving_quantity))
@@ -300,6 +317,33 @@ private enum OpenFoodFacts {
         let hits = try JSONDecoder().decode(Response.self, from: data).hits
         var seen = Set<String>()
         return hits.compactMap(\.food).filter { seen.insert($0.id).inserted }
+    }
+
+    static func food(barcode: String) async throws -> Food? {
+        guard (8...14).contains(barcode.count),
+              barcode.utf8.allSatisfy({ (48...57).contains($0) }) else {
+            throw FoodSearch.Failure(errorDescription: "This barcode format isn't supported. Search for the food by name instead.")
+        }
+
+        var components = URLComponents(string: "\(productEndpoint)/\(barcode).json")!
+        components.queryItems = [URLQueryItem(name: "fields", value: fields)]
+        var request = URLRequest(url: components.url!, timeoutInterval: 15)
+        request.setValue("Wristset/1.0 (open source iOS app)", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else {
+            throw FoodSearch.Failure(errorDescription: "The food database is unavailable right now. Try again in a moment.")
+        }
+        if status == 404 { return nil }
+        guard status == 200 else {
+            throw FoodSearch.Failure(errorDescription: "The food database is unavailable right now. Try again in a moment.")
+        }
+        return try food(fromBarcodeResponse: data)
+    }
+
+    static func food(fromBarcodeResponse data: Data) throws -> Food? {
+        let response = try JSONDecoder().decode(ProductResponse.self, from: data)
+        guard response.status == 1 else { return nil }
+        return response.product?.food
     }
 }
 

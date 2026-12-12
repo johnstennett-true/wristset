@@ -32,9 +32,9 @@
 
 Wristset is a native workout logger for iPhone and Apple Watch. Build templates, start a workout on your
 phone, and it opens on your watch so you can log sets without touching your phone. Everything is stored
-on-device. No account, no cloud, no third-party SDKs. The only network call is the optional food search, which sends just
-the text you type to [USDA FoodData Central](https://fdc.nal.usda.gov), or to
-[Open Food Facts](https://world.openfoodfacts.org) as a backup.
+on-device. No account, no cloud, no third-party SDKs. Optional food searches send the text you type to
+[USDA FoodData Central](https://fdc.nal.usda.gov) or, as a backup, [Open Food Facts](https://world.openfoodfacts.org).
+Barcode lookups send the scanned product code to Open Food Facts.
 
 ## Features
 
@@ -48,7 +48,7 @@ the text you type to [USDA FoodData Central](https://fdc.nal.usda.gov), or to
 | **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
 | **History and stats** | Weekly volume chart and month-grouped history. |
 | **Daily streak** | Finish a workout or log food to count the day. Rest days don't break it. Animated celebrations and haptics on both devices. |
-| **Calorie tracker** | Save foods and ingredient-based meals to My Foods, plan meals by day, log planned meals with one tap, and track calories and macros against a daily goal. |
+| **Calorie tracker** | Search or scan packaged food barcodes, save foods and ingredient-based meals to My Foods, plan meals by day, and track calories and macros against a daily goal. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
 ## Build
@@ -111,7 +111,8 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   or it finds nothing. Restaurant-specific menu items are not guaranteed to be in either free database. Logged foods
   are copied into the entry, so
   history never changes if a food does. Custom foods and meals made from My Foods ingredients are reusable in the diary
-  and the day-by-day meal plan. Planned items stay separate from eaten totals until logged. Search lives in
+  and the day-by-day meal plan. Barcode scans look up packaged products in Open Food Facts; unknown products can still
+  be searched by name or entered manually. Planned items stay separate from eaten totals until logged. Search lives in
   `Wristset/FoodSearch.swift`. Set the daily goal in Settings.
 - **Reminders** are local notifications for the next 28 days (`Wristset/ReminderScheduler.swift`), rebuilt when the
   schedule or history changes and whenever the app opens.
@@ -128,7 +129,7 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 
 - [x] CI builds with Xcode Cloud
 - [ ] TestFlight release
-- [ ] Barcode scanning for packaged foods
+- [x] Barcode scanning for packaged foods
 - [ ] Per-exercise personal records
 - [ ] iCloud sync
 - [ ] Watch complications

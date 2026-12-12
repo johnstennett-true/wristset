@@ -269,7 +269,7 @@ struct TrendsView: View {
     }
 }
 
-/// Search for a food, or pick one you have used before.
+/// Search for a food, scan a barcode, or pick one you have used before.
 struct AddFoodView: View {
     @EnvironmentObject var nutrition: NutritionStore
     @Environment(\.dismiss) private var dismiss
@@ -287,6 +287,7 @@ struct AddFoodView: View {
     @State private var showMyFoods = false
     @State private var creating = false
     @State private var creatingMeal = false
+    @State private var scanningBarcode = false
 
     var body: some View {
         NavigationStack {
@@ -309,12 +310,13 @@ struct AddFoodView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        Button("Scan Barcode", systemImage: "barcode.viewfinder") { scanningBarcode = true }
                         Button("Create Food", systemImage: "square.and.pencil") { creating = true }
                         Button("Create Meal", systemImage: "fork.knife") { creatingMeal = true }
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Create food or meal")
+                    .accessibilityLabel("Add food, meal or scan barcode")
                 }
             }
             .sheet(isPresented: $creating) {
@@ -324,6 +326,15 @@ struct AddFoodView: View {
             .sheet(isPresented: $creatingMeal) {
                 NavigationStack { CustomMealView() }
                     .presentationDetents([.large])
+            }
+            .sheet(isPresented: $scanningBarcode) {
+                NavigationStack {
+                    BarcodeScannerView { barcode in
+                        scanningBarcode = false
+                        Task { await searchBarcode(barcode) }
+                    }
+                }
+                .presentationDetents([.large])
             }
         }
     }
@@ -398,6 +409,27 @@ struct AddFoodView: View {
         do {
             results = try await FoodSearch.search(q)
             searched = q
+        } catch is CancellationError {
+            return
+        } catch let error as FoodSearch.Failure {
+            problem = error.localizedDescription
+        } catch {
+            problem = "Couldn't reach the food database. Check your connection and try again."
+        }
+    }
+
+    private func searchBarcode(_ barcode: String) async {
+        searching = true
+        problem = nil
+        results = []
+        searched = barcode
+        query = ""
+        defer { searching = false }
+        do {
+            if let food = try await FoodSearch.searchBarcode(barcode) {
+                results = [food]
+                query = food.name
+            }
         } catch is CancellationError {
             return
         } catch let error as FoodSearch.Failure {
@@ -512,6 +544,7 @@ private struct MealIngredientPicker: View {
     @State private var searched = ""
     @State private var searching = false
     @State private var problem: String?
+    @State private var scanningBarcode = false
     let onAdd: (Food, Double) -> Void
 
     var body: some View {
@@ -533,8 +566,9 @@ private struct MealIngredientPicker: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(food.name)
-                                Text([food.brand, food.servingLabel, "\(kcal(food.perServing.calories)) kcal"]
-                                    .filter { !$0.isEmpty }.joined(separator: " · "))
+                                let details = [food.brand, food.servingLabel, "\(kcal(food.perServing.calories)) kcal"]
+                                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                                Text(details)
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
@@ -546,7 +580,21 @@ private struct MealIngredientPicker: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search ingredients")
         .onSubmit(of: .search) { Task { await search() } }
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Scan Barcode", systemImage: "barcode.viewfinder") { scanningBarcode = true }
+            }
+        }
+        .sheet(isPresented: $scanningBarcode) {
+            NavigationStack {
+                BarcodeScannerView { barcode in
+                    scanningBarcode = false
+                    Task { await searchBarcode(barcode) }
+                }
+            }
+            .presentationDetents([.large])
+        }
     }
 
     private func search() async {
@@ -558,6 +606,27 @@ private struct MealIngredientPicker: View {
         do {
             results = try await FoodSearch.search(q)
             searched = q
+        } catch is CancellationError {
+            return
+        } catch let error as FoodSearch.Failure {
+            problem = error.localizedDescription
+        } catch {
+            problem = "Couldn't reach the food database. Check your connection and try again."
+        }
+    }
+
+    private func searchBarcode(_ barcode: String) async {
+        searching = true
+        problem = nil
+        results = []
+        searched = barcode
+        query = ""
+        defer { searching = false }
+        do {
+            if let food = try await FoodSearch.searchBarcode(barcode) {
+                results = [food]
+                query = food.name
+            }
         } catch is CancellationError {
             return
         } catch let error as FoodSearch.Failure {
