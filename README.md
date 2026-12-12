@@ -14,7 +14,7 @@
 [![Build](https://img.shields.io/github/check-runs/johnstennett-true/wristset/main?style=for-the-badge&logo=xcode&logoColor=white&label=build&nameFilter=Wristset%20%7C%20Default%20%7C%20Archive%20-%20iOS)](https://github.com/johnstennett-true/wristset/commits/main)
 [![Tests](https://img.shields.io/github/check-runs/johnstennett-true/wristset/main?style=for-the-badge&logo=xcode&logoColor=white&label=tests&nameFilter=Wristset%20%7C%20Default%20%7C%20Test%20-%20iOS)](https://github.com/johnstennett-true/wristset/commits/main)
 [![Version](https://img.shields.io/badge/version-1.0%20(4)-9D2235?style=for-the-badge)](#roadmap)
-[![TestFlight](https://img.shields.io/badge/TestFlight-coming%20soon-lightgrey?style=for-the-badge&logo=apple&logoColor=white)](#roadmap)
+[![TestFlight public beta](https://img.shields.io/badge/TestFlight-public%20beta-0D96F6?style=for-the-badge&logo=apple&logoColor=white)](https://testflight.apple.com/join/qjmFVggF)
 
 [![Swift](https://img.shields.io/badge/Swift-5.9-F05138?style=flat-square&logo=swift&logoColor=white)](https://swift.org)
 [![iOS](https://img.shields.io/badge/iOS-17%2B-000000?style=flat-square&logo=apple&logoColor=white)](#build)
