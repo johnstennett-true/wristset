@@ -105,9 +105,11 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   template or mid-workout, or add your own.
 - **Weekly schedule**: plan a template or a rest day for each weekday. The Workouts screen shows the week, and the
   Watch shows today's workout at the top of its list.
-- **Nutrition**: food search tries [USDA FoodData Central](https://fdc.nal.usda.gov) first (public domain, branded foods
-  come with their label serving size) and falls back to [Open Food Facts](https://world.openfoodfacts.org) when the
-  build has no key, USDA is unreachable or rate limited, or it finds nothing. Logged foods are copied into the entry, so
+- **Nutrition**: food search tries [USDA FoodData Central](https://fdc.nal.usda.gov) first (public domain, includes
+  branded foods and FNDDS survey foods with common serving measures) and falls back to
+  [Open Food Facts](https://world.openfoodfacts.org) when the build has no key, USDA is unreachable or rate limited,
+  or it finds nothing. Restaurant-specific menu items are not guaranteed to be in either free database. Logged foods
+  are copied into the entry, so
   history never changes if a food does. Custom foods and meals made from My Foods ingredients are reusable in the diary
   and the day-by-day meal plan. Planned items stay separate from eaten totals until logged. Search lives in
   `Wristset/FoodSearch.swift`. Set the daily goal in Settings.

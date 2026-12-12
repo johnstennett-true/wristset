@@ -48,6 +48,27 @@ final class USDAFoodSearchTests: XCTestCase {
         XCTAssertEqual(banana.perServing.calories, 89, accuracy: 0.01)
     }
 
+    func testSurveyFoodUsesItsFoodMeasure() throws {
+        let result = try foods("""
+        {"foods": [{
+          "fdcId": 2706087, "description": "Chicken, chicken roll, roasted", "dataType": "Survey (FNDDS)",
+          "foodMeasures": [
+            {"disseminationText": "1 slice", "gramWeight": 28},
+            {"disseminationText": "Quantity not specified", "gramWeight": 85}
+          ],
+          "foodNutrients": [
+            {"nutrientId": 1003, "unitName": "G", "value": 26.68},
+            {"nutrientId": 1008, "unitName": "KCAL", "value": 164}
+          ]}]}
+        """)
+        let chicken = try XCTUnwrap(result.first)
+        XCTAssertEqual(chicken.name, "Chicken, chicken roll, roasted")
+        XCTAssertEqual(chicken.servingLabel, "1 slice (28 g)")
+        XCTAssertEqual(chicken.servingGrams, 28)
+        XCTAssertEqual(chicken.perServing.calories, 45.92, accuracy: 0.01)
+        XCTAssertEqual(chicken.perServing.protein, 7.47, accuracy: 0.01)
+    }
+
     func testDrinksInMillilitresKeepTheGramsFieldOff() throws {
         let result = try foods("""
         {"foods": [{

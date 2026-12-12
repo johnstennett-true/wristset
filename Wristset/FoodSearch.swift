@@ -49,8 +49,7 @@ enum FoodSearch {
 private enum USDA {
     static let source = "usda"
     private static let endpoint = "https://api.nal.usda.gov/fdc/v1/foods/search"
-    // Survey (FNDDS) foods are left out: their portions only come with the full food record.
-    private static let dataTypes = ["Branded", "Foundation", "SR Legacy"]
+    private static let dataTypes = ["Branded", "Foundation", "SR Legacy", "Survey (FNDDS)"]
 
     private struct Request: Encodable {
         let query: String
@@ -62,6 +61,11 @@ private enum USDA {
         let foods: [Hit]?
     }
 
+    private struct FoodMeasure: Decodable {
+        let disseminationText: String?
+        let gramWeight: Double
+    }
+
     private struct Hit: Decodable {
         let fdcId: Int?
         let description: String?
@@ -71,11 +75,12 @@ private enum USDA {
         let servingSize: Double?
         let servingSizeUnit: String?
         let householdServingFullText: String?
+        let foodMeasures: [FoodMeasure]?
         let foodNutrients: [Nutrient]?
 
         private enum CodingKeys: String, CodingKey {
             case fdcId, description, dataType, brandName, brandOwner, servingSize, servingSizeUnit,
-                 householdServingFullText, foodNutrients
+                 householdServingFullText, foodMeasures, foodNutrients
         }
 
         init(from decoder: Decoder) throws {
@@ -88,6 +93,7 @@ private enum USDA {
             servingSize = try? c.decode(Double.self, forKey: .servingSize)
             servingSizeUnit = try? c.decode(String.self, forKey: .servingSizeUnit)
             householdServingFullText = try? c.decode(String.self, forKey: .householdServingFullText)
+            foodMeasures = try? c.decode([Lossy<FoodMeasure>].self, forKey: .foodMeasures).compactMap(\.value)
             // One odd nutrient shouldn't hide the food.
             foodNutrients = (try? c.decode([Lossy<Nutrient>].self, forKey: .foodNutrients))?.compactMap(\.value)
         }
@@ -124,6 +130,11 @@ private enum USDA {
                 perServing = per100 * (size / 100)
                 // Millilitres aren't grams, so the Grams field stays off for drinks.
                 grams = isGrams ? size : nil
+            } else if let measure = foodMeasures?.first(where: { $0.gramWeight > 0 }) {
+                let amountText = "\(measure.gramWeight.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))) g"
+                label = measure.disseminationText?.trimmedOrNil.map { "\($0) (\(amountText))" } ?? amountText
+                perServing = per100 * (measure.gramWeight / 100)
+                grams = measure.gramWeight
             } else {
                 label = "100 g"
                 perServing = per100
