@@ -13,28 +13,72 @@ struct NutritionView: View {
     @State private var today = Calendar.current.startOfDay(for: .now)
     @State private var adding: Meal?
     @State private var editing: FoodEntry?
+    @State private var editingPlan: MealPlanEntry?
+    @State private var showingPlan = false
 
     private var total: Nutrients { nutrition.total(on: day) }
 
     var body: some View {
         NavigationStack {
             List {
-                Section { summary }
-                ForEach(Meal.allCases) { meal in
-                    let items = nutrition.entries(on: day).filter { $0.meal == meal }.sorted { $0.date < $1.date }
+                Section {
+                    Picker("View", selection: $showingPlan) {
+                        Text("Diary").tag(false)
+                        Text("Plan").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if showingPlan {
                     Section {
-                        ForEach(items) { entry in
-                            Button { editing = entry } label: { row(entry) }
-                                .tint(.primary)
+                        Text("Plan meals ahead, then tap Log when you eat them.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    ForEach(Meal.allCases) { meal in
+                        let items = nutrition.mealPlans(on: day).filter { $0.meal == meal }
+                        Section {
+                            ForEach(items) { entry in
+                                HStack {
+                                    Button { editingPlan = entry } label: { planRow(entry) }
+                                        .tint(.primary)
+                                    Spacer()
+                                    Button("Log") { nutrition.log(entry) }
+                                        .buttonStyle(.borderless)
+                                    Button(role: .destructive) { nutrition.deletePlan(entry.id) } label: {
+                                        Image(systemName: "trash")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Remove \(entry.food.name) from plan")
+                                }
+                            }
+                            Button { adding = meal } label: { Label("Plan Food", systemImage: "plus.circle.fill") }
+                        } header: {
+                            HStack {
+                                Label(meal.title, systemImage: meal.symbol)
+                                Spacer()
+                                if !items.isEmpty {
+                                    Text("\(kcal(items.reduce(0) { $0 + $1.total.calories })) kcal").monospacedDigit()
+                                }
+                            }
                         }
-                        .onDelete { offsets in offsets.map { items[$0].id }.forEach(nutrition.delete) }
-                        Button { adding = meal } label: { Label("Add Food", systemImage: "plus.circle.fill") }
-                    } header: {
-                        HStack {
-                            Label(meal.title, systemImage: meal.symbol)
-                            Spacer()
-                            if !items.isEmpty {
-                                Text("\(kcal(items.reduce(0) { $0 + $1.total.calories })) kcal").monospacedDigit()
+                    }
+                } else {
+                    Section { summary }
+                    ForEach(Meal.allCases) { meal in
+                        let items = nutrition.entries(on: day).filter { $0.meal == meal }.sorted { $0.date < $1.date }
+                        Section {
+                            ForEach(items) { entry in
+                                Button { editing = entry } label: { row(entry) }
+                                    .tint(.primary)
+                            }
+                            .onDelete { offsets in offsets.map { items[$0].id }.forEach(nutrition.delete) }
+                            Button { adding = meal } label: { Label("Add Food", systemImage: "plus.circle.fill") }
+                        } header: {
+                            HStack {
+                                Label(meal.title, systemImage: meal.symbol)
+                                Spacer()
+                                if !items.isEmpty {
+                                    Text("\(kcal(items.reduce(0) { $0 + $1.total.calories })) kcal").monospacedDigit()
+                                }
                             }
                         }
                     }
@@ -60,7 +104,7 @@ struct NutritionView: View {
             .onChange(of: scenePhase) { rollOver() }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
                 .receive(on: DispatchQueue.main)) { _ in rollOver() }
-            .sheet(item: $adding) { meal in AddFoodView(meal: meal, day: day) }
+            .sheet(item: $adding) { meal in AddFoodView(meal: meal, day: day, intent: showingPlan ? .plan : .log) }
             .sheet(item: $editing) { entry in
                 NavigationStack {
                     FoodAmountView(food: entry.food, servings: entry.servings, meal: entry.meal,
@@ -76,6 +120,21 @@ struct NutritionView: View {
                         editing = nil
                     }
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editing = nil } } }
+                }
+                .presentationDetents([.medium, .large])
+            }
+            .sheet(item: $editingPlan) { entry in
+                NavigationStack {
+                    FoodAmountView(food: entry.food, servings: entry.servings, meal: entry.meal,
+                                   button: "Save Plan") { food, servings, meal in
+                        var updated = entry
+                        updated.food = food
+                        updated.servings = servings
+                        updated.meal = meal
+                        nutrition.updatePlan(updated)
+                        editingPlan = nil
+                    }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editingPlan = nil } } }
                 }
                 .presentationDetents([.medium, .large])
             }
@@ -128,6 +187,18 @@ struct NutritionView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.food.name).font(.body).lineLimit(2)
                 Text(detail(entry)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Text(kcal(entry.total.calories)).monospacedDigit().foregroundStyle(.secondary)
+        }
+    }
+
+    private func planRow(_ entry: MealPlanEntry) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.food.name).font(.body).lineLimit(2)
+                Text("\(entry.servings.formatted()) × \(entry.food.servingLabel)")
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             Text(kcal(entry.total.calories)).monospacedDigit().foregroundStyle(.secondary)
@@ -204,6 +275,9 @@ struct AddFoodView: View {
     @Environment(\.dismiss) private var dismiss
     let meal: Meal
     let day: Date
+    let intent: Intent
+
+    enum Intent: Equatable { case log, plan }
 
     @State private var query = ""
     @State private var results: [Food] = []
@@ -212,6 +286,7 @@ struct AddFoodView: View {
     @State private var problem: String?
     @State private var showMyFoods = false
     @State private var creating = false
+    @State private var creatingMeal = false
 
     var body: some View {
         NavigationStack {
@@ -233,12 +308,21 @@ struct AddFoodView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { creating = true } label: { Image(systemName: "square.and.pencil") }
-                        .accessibilityLabel("Create custom food")
+                    Menu {
+                        Button("Create Food", systemImage: "square.and.pencil") { creating = true }
+                        Button("Create Meal", systemImage: "fork.knife") { creatingMeal = true }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Create food or meal")
                 }
             }
             .sheet(isPresented: $creating) {
                 NavigationStack { CustomFoodView() }
+                    .presentationDetents([.large])
+            }
+            .sheet(isPresented: $creatingMeal) {
+                NavigationStack { CustomMealView() }
                     .presentationDetents([.large])
             }
         }
@@ -280,15 +364,21 @@ struct AddFoodView: View {
     private func foodRows(_ foods: [Food], deletable: Bool = false) -> some View {
         ForEach(foods) { food in
             NavigationLink {
-                FoodAmountView(food: food, servings: 1, meal: meal, button: "Log Food") { food, servings, meal in
-                    nutrition.log(food, servings: servings, meal: meal, on: day)
+                FoodAmountView(food: food, servings: 1, meal: meal,
+                               button: intent == .plan ? "Plan Food" : "Log Food") { food, servings, meal in
+                    if intent == .plan {
+                        nutrition.plan(food, servings: servings, meal: meal, on: day)
+                    } else {
+                        nutrition.log(food, servings: servings, meal: meal, on: day)
+                    }
                     dismiss()
                 }
             } label: {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(food.name).lineLimit(2)
-                        Text([food.brand, food.servingLabel].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(food.ingredients.map { "Meal · \($0.count) ingredients" }
+                             ?? [food.brand, food.servingLabel].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
@@ -315,6 +405,187 @@ struct AddFoodView: View {
         } catch {
             problem = "Couldn't reach the food database. Check your connection and try again."
         }
+    }
+}
+
+/// A saved meal is a food with ingredient amounts and nutrition calculated per serving.
+struct CustomMealView: View {
+    @EnvironmentObject private var nutrition: NutritionStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var yieldText = "1"
+    @State private var ingredients: [FoodIngredient] = []
+    @State private var addingIngredient = false
+    @State private var creatingFood = false
+
+    private var yield: Double? {
+        Double(yieldText.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil }
+    }
+
+    private var total: Nutrients {
+        ingredients.reduce(.zero) { $0 + $1.food.perServing * $1.servings }
+    }
+
+    private var valid: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !ingredients.isEmpty && yield != nil
+    }
+
+    var body: some View {
+        Form {
+            Section("Meal") {
+                TextField("Name", text: $name)
+                LabeledContent("Servings made") {
+                    TextField("1", text: $yieldText)
+                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                }
+            }
+            Section("Ingredients") {
+                ForEach(ingredients) { ingredient in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(ingredient.food.name)
+                            Text("\(ingredient.servings.formatted()) × \(ingredient.food.servingLabel)")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(kcal((ingredient.food.perServing * ingredient.servings).calories) + " kcal")
+                            .foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
+                .onDelete { ingredients.remove(atOffsets: $0) }
+                Button { addingIngredient = true } label: {
+                    Label("Add Ingredient", systemImage: "plus.circle.fill")
+                }
+                Button { creatingFood = true } label: {
+                    Label("Create Food", systemImage: "square.and.pencil")
+                }
+            }
+            if let yield {
+                Section("Nutrition per serving") {
+                    LabeledContent("Calories", value: "\(kcal(total.calories / yield)) kcal")
+                    LabeledContent("Protein", value: grams(total.protein / yield))
+                    LabeledContent("Carbs", value: grams(total.carbs / yield))
+                    LabeledContent("Fat", value: grams(total.fat / yield))
+                }
+                .monospacedDigit()
+            }
+        }
+        .navigationTitle("New Meal")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Save") { save() }.disabled(!valid)
+            }
+        }
+        .sheet(isPresented: $addingIngredient) {
+            NavigationStack {
+                MealIngredientPicker { food, servings in
+                    ingredients.append(FoodIngredient(food: food, servings: servings))
+                    addingIngredient = false
+                }
+            }
+            .presentationDetents([.large])
+        }
+        .sheet(isPresented: $creatingFood) {
+            NavigationStack { CustomFoodView() }
+                .presentationDetents([.large])
+        }
+    }
+
+    private func save() {
+        guard valid, let yield else { return }
+        let meal = Food(name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                        servingLabel: "1 serving",
+                        perServing: total * (1 / yield),
+                        source: "custom",
+                        ingredients: ingredients)
+        nutrition.save(meal)
+        dismiss()
+    }
+}
+
+private struct MealIngredientPicker: View {
+    @EnvironmentObject private var nutrition: NutritionStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    let onAdd: (Food, Double) -> Void
+
+    private var foods: [Food] {
+        nutrition.foods.filter { food in
+            food.ingredients == nil &&
+                (query.isEmpty || food.name.localizedCaseInsensitiveContains(query)
+                 || food.brand.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    var body: some View {
+        List {
+            if foods.isEmpty {
+                ContentUnavailableView("No Foods Yet", systemImage: "fork.knife",
+                                       description: Text("Create or log a food first, then add it as an ingredient."))
+            } else {
+                ForEach(foods) { food in
+                    NavigationLink {
+                        IngredientAmountView(food: food, onAdd: onAdd)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(food.name)
+                            Text("\(food.servingLabel) · \(kcal(food.perServing.calories)) kcal")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Add Ingredient")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Filter My Foods")
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+    }
+}
+
+private struct IngredientAmountView: View {
+    let food: Food
+    let onAdd: (Food, Double) -> Void
+    @State private var servingsText = "1"
+    @Environment(\.dismiss) private var dismiss
+
+    private var servings: Double? {
+        Double(servingsText.replacingOccurrences(of: ",", with: "."))
+            .flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Text(food.name).font(.headline)
+                Text(food.servingLabel).foregroundStyle(.secondary)
+                LabeledContent("Servings") {
+                    TextField("1", text: $servingsText)
+                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                }
+            }
+            if let servings {
+                Section("Nutrition") {
+                    LabeledContent("Calories", value: "\(kcal(food.perServing.calories * servings)) kcal")
+                    LabeledContent("Protein", value: grams(food.perServing.protein * servings))
+                    LabeledContent("Carbs", value: grams(food.perServing.carbs * servings))
+                    LabeledContent("Fat", value: grams(food.perServing.fat * servings))
+                }
+            }
+            Section {
+                Button("Add Ingredient") {
+                    guard let servings else { return }
+                    onAdd(food, servings)
+                    dismiss()
+                }
+                .disabled(servings == nil)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .navigationTitle("Ingredient Amount")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -365,6 +636,14 @@ struct FoodAmountView: View {
             Section {
                 Text(food.name).font(.headline)
                 if !food.brand.isEmpty { Text(food.brand).foregroundStyle(.secondary) }
+            }
+            if let ingredients = food.ingredients {
+                Section("Ingredients") {
+                    ForEach(ingredients) { ingredient in
+                        LabeledContent(ingredient.food.name,
+                                       value: "\(ingredient.servings.formatted()) × \(ingredient.food.servingLabel)")
+                    }
+                }
             }
             Section {
                 LabeledContent("Servings") {

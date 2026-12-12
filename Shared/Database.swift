@@ -36,6 +36,7 @@ final class Database {
         if version < 5 { try createGoals() }
         if version < 6 { try createStreak() }
         if version < 7 { try addServingGrams() }
+        if version < 8 { try addMealPlanning() }
     }
 
     private func createTables() throws {
@@ -126,6 +127,25 @@ final class Database {
                 }
             }
             try run("PRAGMA user_version = 7")
+        }
+    }
+
+    private func addMealPlanning() throws {
+        try transaction {
+            for table in ["foods", "food_entries"] {
+                if try !hasColumn(table, "ingredients_json") {
+                    try run("ALTER TABLE \(table) ADD COLUMN ingredients_json TEXT NOT NULL DEFAULT '[]'")
+                }
+            }
+            try run("""
+                CREATE TABLE IF NOT EXISTS meal_plans (
+                    id TEXT PRIMARY KEY, date REAL NOT NULL, meal TEXT NOT NULL, servings REAL NOT NULL,
+                    food_id TEXT NOT NULL, name TEXT NOT NULL, brand TEXT NOT NULL, serving_label TEXT NOT NULL,
+                    calories REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL,
+                    source TEXT NOT NULL, serving_grams REAL, ingredients_json TEXT NOT NULL DEFAULT '[]')
+                """)
+            try run("CREATE INDEX IF NOT EXISTS meal_plans_date ON meal_plans(date)")
+            try run("PRAGMA user_version = 8")
         }
     }
 
@@ -236,7 +256,7 @@ final class Database {
     func loadFoodEntries() throws -> [FoodEntry] {
         try query("""
             SELECT id, date, meal, servings, food_id, name, brand, serving_label,
-                   calories, protein, carbs, fat, source, serving_grams
+                   calories, protein, carbs, fat, source, serving_grams, ingredients_json
             FROM food_entries ORDER BY date DESC
             """) { row in
             FoodEntry(id: uuid(row, 0), date: date(row, 1), meal: Meal(rawValue: text(row, 2)) ?? .snacks,
@@ -245,7 +265,8 @@ final class Database {
                                                        protein: sqlite3_column_double(row, 9),
                                                        carbs: sqlite3_column_double(row, 10),
                                                        fat: sqlite3_column_double(row, 11)),
-                                 source: text(row, 12), servingGrams: optionalDouble(row, 13)),
+                                 source: text(row, 12), servingGrams: optionalDouble(row, 13),
+                                 ingredients: try decodeIngredients(text(row, 14))),
                       servings: sqlite3_column_double(row, 3))
         }
     }
@@ -255,13 +276,13 @@ final class Database {
         try transaction {
             try run("""
                 INSERT OR REPLACE INTO food_entries (id, date, meal, servings, food_id, name, brand, serving_label,
-                    calories, protein, carbs, fat, source, serving_grams)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    calories, protein, carbs, fat, source, serving_grams, ingredients_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                     [.text(e.id.uuidString), .real(e.date.timeIntervalSince1970), .text(e.meal.rawValue),
                      .real(e.servings), .text(e.food.id), .text(e.food.name), .text(e.food.brand),
                      .text(e.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
-                     .text(e.food.source), .real(e.food.servingGrams)])
+                     .text(e.food.source), .real(e.food.servingGrams), .text(try encodeIngredients(e.food.ingredients))])
             try stamp(e.id.uuidString, e.date)
         }
     }
@@ -277,12 +298,14 @@ final class Database {
     func loadFoods() throws -> [Food] {
         try query("""
             SELECT id, name, brand, serving_label, calories, protein, carbs, fat, source, serving_grams
+                   , ingredients_json
             FROM foods ORDER BY last_used DESC
             """) { row in
             Food(id: text(row, 0), name: text(row, 1), brand: text(row, 2), servingLabel: text(row, 3),
                  perServing: Nutrients(calories: sqlite3_column_double(row, 4), protein: sqlite3_column_double(row, 5),
                                        carbs: sqlite3_column_double(row, 6), fat: sqlite3_column_double(row, 7)),
-                 source: text(row, 8), servingGrams: optionalDouble(row, 9))
+                 source: text(row, 8), servingGrams: optionalDouble(row, 9),
+                 ingredients: try decodeIngredients(text(row, 10)))
         }
     }
 
@@ -290,16 +313,65 @@ final class Database {
         let n = f.perServing
         try run("""
             INSERT OR REPLACE INTO foods (id, name, brand, serving_label, calories, protein, carbs, fat, source,
-                last_used, serving_grams)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                last_used, serving_grams, ingredients_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 [.text(f.id), .text(f.name), .text(f.brand), .text(f.servingLabel), .real(n.calories),
                  .real(n.protein), .real(n.carbs), .real(n.fat), .text(f.source),
-                 .real(lastUsed.timeIntervalSince1970), .real(f.servingGrams)])
+                 .real(lastUsed.timeIntervalSince1970), .real(f.servingGrams),
+                 .text(try encodeIngredients(f.ingredients))])
     }
 
     func deleteFood(_ id: String) throws {
         try run("DELETE FROM foods WHERE id = ?", [.text(id)])
+    }
+
+    /// Planned foods are copied so later changes to My Foods don't alter a saved plan.
+    func loadMealPlans() throws -> [MealPlanEntry] {
+        try query("""
+            SELECT id, date, meal, servings, food_id, name, brand, serving_label,
+                   calories, protein, carbs, fat, source, serving_grams, ingredients_json
+            FROM meal_plans ORDER BY date, meal
+            """) { row in
+            MealPlanEntry(id: uuid(row, 0), date: date(row, 1), meal: Meal(rawValue: text(row, 2)) ?? .snacks,
+                          food: Food(id: text(row, 4), name: text(row, 5), brand: text(row, 6),
+                                     servingLabel: text(row, 7),
+                                     perServing: Nutrients(calories: sqlite3_column_double(row, 8),
+                                                           protein: sqlite3_column_double(row, 9),
+                                                           carbs: sqlite3_column_double(row, 10),
+                                                           fat: sqlite3_column_double(row, 11)),
+                                     source: text(row, 12), servingGrams: optionalDouble(row, 13),
+                                     ingredients: try decodeIngredients(text(row, 14))),
+                          servings: sqlite3_column_double(row, 3))
+        }
+    }
+
+    func saveMealPlan(_ entry: MealPlanEntry) throws {
+        let n = entry.food.perServing
+        try run("""
+            INSERT OR REPLACE INTO meal_plans
+                (id, date, meal, servings, food_id, name, brand, serving_label, calories, protein, carbs, fat,
+                 source, serving_grams, ingredients_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+                [.text(entry.id.uuidString), .real(entry.date.timeIntervalSince1970), .text(entry.meal.rawValue),
+                 .real(entry.servings), .text(entry.food.id), .text(entry.food.name), .text(entry.food.brand),
+                 .text(entry.food.servingLabel), .real(n.calories), .real(n.protein), .real(n.carbs), .real(n.fat),
+                 .text(entry.food.source), .real(entry.food.servingGrams),
+                 .text(try encodeIngredients(entry.food.ingredients))])
+    }
+
+    func deleteMealPlan(_ id: UUID) throws {
+        try run("DELETE FROM meal_plans WHERE id = ?", [.text(id.uuidString)])
+    }
+
+    private func encodeIngredients(_ ingredients: [FoodIngredient]?) throws -> String {
+        String(decoding: try JSONEncoder().encode(ingredients ?? []), as: UTF8.self)
+    }
+
+    private func decodeIngredients(_ json: String) throws -> [FoodIngredient]? {
+        let ingredients = try JSONDecoder().decode([FoodIngredient].self, from: Data(json.utf8))
+        return ingredients.isEmpty ? nil : ingredients
     }
 
     func loadCalorieGoal() throws -> Int {
@@ -456,7 +528,7 @@ final class Database {
         Failure(errorDescription: String(cString: sqlite3_errmsg(handle)))
     }
 
-    private func query<T>(_ sql: String, _ values: [Value] = [], row: (OpaquePointer) -> T) throws -> [T] {
+    private func query<T>(_ sql: String, _ values: [Value] = [], row: (OpaquePointer) throws -> T) throws -> [T] {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
             throw failure()
@@ -479,7 +551,7 @@ final class Database {
         var results: [T] = []
         while true {
             switch sqlite3_step(statement) {
-            case SQLITE_ROW: results.append(row(statement))
+            case SQLITE_ROW: results.append(try row(statement))
             case SQLITE_DONE: return results
             default: throw failure()
             }
