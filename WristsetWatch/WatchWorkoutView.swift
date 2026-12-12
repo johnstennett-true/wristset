@@ -5,7 +5,7 @@ struct WatchWorkoutView: View {
     @EnvironmentObject var store: WorkoutStore
 
     @State private var index = 0
-    @State private var weight: Double = 0      // in the user's display unit; driven by the Digital Crown
+    @State private var weight: Double = 0      // in the user's display unit
     @State private var reps = 8
     @State private var confirmFinish = false
     @State private var confirmDiscard = false
@@ -29,15 +29,33 @@ struct WatchWorkoutView: View {
                 Text("Set \(setsDone + 1)/\(current.targetSets)")
                     .font(.caption2).foregroundStyle(.secondary)
 
-                // Turn the Digital Crown to change weight.
-                Text("\(weight, specifier: "%g") \(store.unit.rawValue)")
-                    .font(.system(.title, design: .rounded).bold().monospacedDigit())
-                    .foregroundStyle(Theme.accent)
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .focusable()
-                    .digitalCrownRotation($weight, from: 0, through: 1000, by: store.unit.step,
-                                          sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+                VStack(spacing: 4) {
+                    Text("\(weight, specifier: "%g") \(store.unit.rawValue)")
+                        .font(.system(.title2, design: .rounded).bold().monospacedDigit())
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .focusable()
+                        .digitalCrownRotation($weight, from: 0, through: 1000, by: store.unit.step,
+                                              sensitivity: .medium, isContinuous: false,
+                                              isHapticFeedbackEnabled: true)
+
+                    HStack {
+                        Button { adjustWeight(by: -store.unit.step) } label: {
+                            Label("\(store.unit.step, specifier: "%g")", systemImage: "minus")
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .accessibilityLabel("Decrease weight")
+
+                        Button { adjustWeight(by: store.unit.step) } label: {
+                            Label("\(store.unit.step, specifier: "%g")", systemImage: "plus")
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .accessibilityLabel("Increase weight")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .padding(4)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 HStack {
                     Button { reps = max(1, reps - 1) } label: { Image(systemName: "minus") }
@@ -119,6 +137,10 @@ struct WatchWorkoutView: View {
 
     private func move(_ delta: Int) {
         index = min(max(0, index + delta), exercises.count - 1)
+    }
+
+    private func adjustWeight(by amount: Double) {
+        weight = min(1000, max(0, weight + amount))
     }
 
     private func logSet() {
