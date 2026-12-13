@@ -39,3 +39,7 @@ fi
 
 HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 xcodegen generate
+
+# Xcode Cloud requires a resolved graph because automatic package resolution is disabled.
+mkdir -p Wristset.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Config/Package.resolved Wristset.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

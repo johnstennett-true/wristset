@@ -91,6 +91,12 @@ variable. It accepts either the raw XML contents of `GoogleService-Info.plist` o
 with `base64 < Wristset/GoogleService-Info.plist | tr -d '\n' | pbcopy`). Add the value as a **Secret** environment
 variable to each Xcode Cloud workflow that should enable Firebase. Workflows without it still build, but Firebase is
 disabled.
+
+Swift package pins are tracked in `Config/Package.resolved` and copied into the generated Xcode project for Xcode
+Cloud, where automatic dependency resolution is disabled. After changing package dependencies, run
+`xcodebuild -resolvePackageDependencies -project Wristset.xcodeproj -scheme Wristset`, then copy the generated
+`Wristset.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` to `Config/Package.resolved`.
+
 Review the app's privacy disclosures before releasing; do not add workout, nutrition, or health details to analytics
 events.
 
