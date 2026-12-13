@@ -74,6 +74,25 @@ Without that file the app builds as usual and searches Open Food Facts only. CI 
 named `USDA_API_KEY`: an Xcode Cloud workflow environment variable (marked secret), or the Codemagic `ios_signing`
 group.
 
+### Crash reporting and active users
+
+The iPhone app uses Firebase Crashlytics for crash reports and Google Analytics for active-user metrics. To enable
+them:
+
+1. Create a Firebase project with Google Analytics enabled, then register an iOS app with bundle ID
+   `net.truelabsllc.wristset`.
+2. Download its `GoogleService-Info.plist` into `Wristset/`. This file is git-ignored; do not commit it.
+3. Run `xcodegen generate` again and build the app. Without the plist, the app still launches but Firebase is not
+   initialized.
+
+The app's build phase uploads dSYM symbols for readable Crashlytics reports when the plist is present. For CI
+builds, the Xcode Cloud post-clone script reads the plist from the `FIREBASE_IOS_PLIST_BASE64` environment variable.
+Create a one-line base64 value on your Mac with
+`base64 < Wristset/GoogleService-Info.plist | tr -d '\n' | pbcopy`, then add it as a **Secret** environment variable
+to each Xcode Cloud workflow that should enable Firebase. Workflows without it still build, but Firebase is disabled.
+Review the app's privacy disclosures before releasing; do not add workout, nutrition, or health details to analytics
+events.
+
 `project.yml` signs with the TrueLabs LLC team (`net.truelabsllc.wristset`). To use another team, change
 `DEVELOPMENT_TEAM` and the bundle IDs. The watch ID must stay `<iOS ID>.watchkitapp`; also update
 `WKCompanionAppBundleIdentifier`.

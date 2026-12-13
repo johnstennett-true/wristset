@@ -22,5 +22,13 @@ else
   echo "USDA_API_KEY not set; this build's food search will use Open Food Facts only."
 fi
 
+# Firebase config is stored as a secret base64 environment variable in Xcode Cloud.
+if [ -n "${FIREBASE_IOS_PLIST_BASE64:-}" ]; then
+  printf '%s' "$FIREBASE_IOS_PLIST_BASE64" | /usr/bin/base64 -D > Wristset/GoogleService-Info.plist
+  /usr/bin/plutil -lint Wristset/GoogleService-Info.plist
+else
+  echo "FIREBASE_IOS_PLIST_BASE64 not set; Firebase monitoring is disabled for this build."
+fi
+
 HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
 xcodegen generate

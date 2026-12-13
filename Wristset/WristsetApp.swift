@@ -1,4 +1,5 @@
 import Combine
+import FirebaseCore
 import SwiftUI
 import UIKit
 
@@ -37,6 +38,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             .sink { schedule, templates, history, _ in
                 ReminderScheduler.refresh(schedule: schedule, templates: templates, history: history)
             }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else {
+            NSLog("Firebase is not configured. Add GoogleService-Info.plist to the Wristset target.")
+            return true
+        }
+
+        FirebaseApp.configure()
+        return true
     }
 }
 
