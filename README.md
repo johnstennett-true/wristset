@@ -86,10 +86,11 @@ them:
    initialized.
 
 The app's build phase uploads dSYM symbols for readable Crashlytics reports when the plist is present. For CI
-builds, the Xcode Cloud post-clone script reads the plist from the `FIREBASE_IOS_PLIST_BASE64` environment variable.
-Create a one-line base64 value on your Mac with
-`base64 < Wristset/GoogleService-Info.plist | tr -d '\n' | pbcopy`, then add it as a **Secret** environment variable
-to each Xcode Cloud workflow that should enable Firebase. Workflows without it still build, but Firebase is disabled.
+builds, the Xcode Cloud post-clone script reads the plist from the `FIREBASE_IOS_PLIST_BASE64` secret environment
+variable. It accepts either the raw XML contents of `GoogleService-Info.plist` or a one-line base64 value (generated
+with `base64 < Wristset/GoogleService-Info.plist | tr -d '\n' | pbcopy`). Add the value as a **Secret** environment
+variable to each Xcode Cloud workflow that should enable Firebase. Workflows without it still build, but Firebase is
+disabled.
 Review the app's privacy disclosures before releasing; do not add workout, nutrition, or health details to analytics
 events.
 

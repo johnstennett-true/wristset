@@ -22,9 +22,16 @@ else
   echo "USDA_API_KEY not set; this build's food search will use Open Food Facts only."
 fi
 
-# Firebase config is stored as a secret base64 environment variable in Xcode Cloud.
+# Firebase config can be stored as raw plist XML or base64 in this Xcode Cloud secret.
 if [ -n "${FIREBASE_IOS_PLIST_BASE64:-}" ]; then
-  printf '%s' "$FIREBASE_IOS_PLIST_BASE64" | /usr/bin/base64 -D > Wristset/GoogleService-Info.plist
+  case "$FIREBASE_IOS_PLIST_BASE64" in
+    *"<plist"*)
+      printf '%s' "$FIREBASE_IOS_PLIST_BASE64" > Wristset/GoogleService-Info.plist
+      ;;
+    *)
+      printf '%s' "$FIREBASE_IOS_PLIST_BASE64" | /usr/bin/base64 -D > Wristset/GoogleService-Info.plist
+      ;;
+  esac
   /usr/bin/plutil -lint Wristset/GoogleService-Info.plist
 else
   echo "FIREBASE_IOS_PLIST_BASE64 not set; Firebase monitoring is disabled for this build."
