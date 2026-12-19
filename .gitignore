@@ -2,6 +2,7 @@
 *.xcodeproj
 Wristset/Info.plist
 WristsetWatch/Info.plist
+WristsetLiveActivity/Info.plist
 *.entitlements
 
 # Xcode / Swift
