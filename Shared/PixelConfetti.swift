@@ -204,9 +204,10 @@ struct ConfettiLayer: View {
     @Binding var bursts: [ConfettiBurst]
 
     #if os(watchOS)
-    private let pixel: CGFloat = 2
-    private let scale: CGFloat = 0.5
-    private let density = 0.6
+    // Bigger pixels and a wider spread than the screen size alone would suggest, so a glance catches it.
+    private let pixel: CGFloat = 3
+    private let scale: CGFloat = 0.6
+    private let density = 0.7
     #else
     private let pixel: CGFloat = 3
     private let scale: CGFloat = 1
@@ -220,12 +221,19 @@ struct ConfettiLayer: View {
                 ForEach(bursts) { burst in
                     let origin = burst.origin.map { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }
                     let pieces = pieces(burst, origin: origin)
-                    ZStack { ForEach(pieces.indices, id: \.self) { pieces[$0] } }
-                        .task {
-                            let end = pieces.map { $0.delay + $0.lifetime }.max() ?? 0
-                            try? await Task.sleep(for: .seconds(end))
-                            bursts.removeAll { $0.id == burst.id }
-                        }
+                    ZStack {
+                        ForEach(pieces.indices, id: \.self) { pieces[$0] }
+                        #if os(watchOS)
+                        // On the Watch the button is under a finger, so every set also gets a check mid-screen.
+                        PixelCheck(color: burst.kind == .set ? .green : StreakStyle.gold)
+                            .position(x: frame.width / 2, y: frame.height / 2)
+                        #endif
+                    }
+                    .task {
+                        let end = max(pieces.map { $0.delay + $0.lifetime }.max() ?? 0, PixelCheck.duration)
+                        try? await Task.sleep(for: .seconds(end))
+                        bursts.removeAll { $0.id == burst.id }
+                    }
                 }
             }
         }
@@ -242,7 +250,12 @@ struct ConfettiLayer: View {
         }
         switch burst.kind {
         case .set:
+            #if os(watchOS)
+            // Around the check in the middle of the screen, not from under the finger.
+            return [make(.burst, 36, duration: 1.1, reach: 150)]
+            #else
             return [make(.pop, 18, duration: 0.9, reach: 110)]
+            #endif
         case .exercise:
             return [make(.burst, 45, duration: 1.3, reach: 180)]
         case .goal:
@@ -252,6 +265,69 @@ struct ConfettiLayer: View {
             return [make(.burst, 60, duration: 1.4, reach: 220),
                     make(.rain, 140, duration: 2.6, delay: 0.15, reach: 0, salt: 1)]
         }
+    }
+}
+
+/// A big pixel check mark that pops in, holds and blinks out.
+struct PixelCheck: View {
+    var color = Color.green
+    var pixel: CGFloat = 6
+
+    static let duration = 0.9
+    private static let fps = 24.0
+    private static let rows = [
+        ".........##",
+        "........###",
+        ".......###.",
+        "##....###..",
+        "###..###...",
+        ".######....",
+        "..####.....",
+        "...##......",
+    ]
+    private static let cells: [(x: Int, y: Int)] = rows.enumerated().flatMap { y, row in
+        row.enumerated().compactMap { x, character in character == "#" ? (x, y) : nil }
+    }
+
+    @State private var start = Date()
+    @State private var finished = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / Self.fps, paused: finished)) { context in
+            Canvas { canvas, area in
+                let frame = Int(context.date.timeIntervalSince(start) * Self.fps)
+                let t = Double(frame) / Self.fps
+                guard t < Self.duration, !finished else { return }
+                // With Reduce Motion it just shows and goes; otherwise it pops in a frame at a time and blinks out.
+                if !reduceMotion, t > Self.duration - 0.3, frame / 2 % 2 == 1 { return }
+                let side = reduceMotion ? pixel : frame < 2 ? pixel * 0.5 : frame < 4 ? pixel * 1.2 : pixel
+                draw(&canvas, area: area, side: side)
+            }
+        }
+        .frame(width: pixel * 14, height: pixel * 11)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task {
+            try? await Task.sleep(for: .seconds(Self.duration))
+            finished = true
+        }
+    }
+
+    private func draw(_ canvas: inout GraphicsContext, area: CGSize, side: CGFloat) {
+        let left = (area.width - side * 11) / 2
+        let top = (area.height - side * 8) / 2
+        func rect(_ cell: (x: Int, y: Int)) -> CGRect {
+            CGRect(x: left + CGFloat(cell.x) * side, y: top + CGFloat(cell.y) * side, width: side, height: side)
+        }
+        // A dark edge keeps it readable over whatever is behind it.
+        var edge = Path(), fill = Path()
+        for cell in Self.cells {
+            edge.addRect(rect(cell).insetBy(dx: -side * 0.35, dy: -side * 0.35))
+            fill.addRect(rect(cell).insetBy(dx: side * 0.12, dy: side * 0.12))
+        }
+        canvas.fill(edge, with: .color(.black.opacity(0.85)))
+        canvas.fill(fill, with: .color(color))
     }
 }
 

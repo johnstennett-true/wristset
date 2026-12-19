@@ -10,7 +10,6 @@ struct WatchWorkoutView: View {
     @State private var confirmFinish = false
     @State private var confirmDiscard = false
     @State private var bursts: [ConfettiBurst] = []
-    @State private var logButton = FrameBox()
 
     private let restSeconds: TimeInterval = 90
 
@@ -55,7 +54,6 @@ struct WatchWorkoutView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
-                .trackFrame(in: logButton)
 
                 if let restEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -129,7 +127,7 @@ struct WatchWorkoutView: View {
         guard let current else { return }
         let kind = store.live?.celebration(forLogging: current.name) ?? .set
         store.logSet(exercise: current.name, reps: reps, weightKg: store.unit.toKg(weight))
-        bursts.append(ConfettiBurst(kind: kind, origin: kind == .set ? logButton.centre : nil))
+        bursts.append(ConfettiBurst(kind: kind))
         WKInterfaceDevice.current().play(kind == .set ? .success : .notification)
     }
 
