@@ -29,16 +29,14 @@ struct StreakCelebrationView: View {
         ScrollView {
             VStack(spacing: 6) {
                 ZStack {
-                    Circle()
-                        .trim(from: 0, to: ring)
-                        .stroke(gold ? StreakStyle.gold : .orange, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                    PixelRing(trim: ring, colors: [gold ? StreakStyle.gold : .orange], lineWidth: 6, pixel: 2)
                         .frame(width: 90, height: 90)
                     StreakFlame(size: 48, gold: gold, flickers: true)
                         .scaleEffect(popped || reduceMotion ? 1 : 0.3)
                         .modifier(FlamePop(trigger: popped))
                     if popped, celebration.isNewDay {
-                        ParticleBurst(count: milestone ? 60 : 30, colors: colors, duration: 1, reach: 90)
+                        PixelConfetti(count: milestone ? 60 : 30, colors: colors, shapes: .embers, pixel: 2,
+                                      duration: 1, reach: 90)
                             .frame(width: 200, height: 200)
                     }
                 }

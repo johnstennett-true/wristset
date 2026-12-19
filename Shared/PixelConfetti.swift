@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Confetti made of pixels instead of paper: square sprites and tiny bitmap digits that sit on a grid,
-/// move at a low frame rate, leave stepped trails and blink out instead of fading, like an old game screen.
+/// Particles made of pixels: square sprites and tiny bitmap digits that sit on a grid, move at a low
+/// frame rate, leave stepped trails and blink out instead of fading, like an old game screen.
+/// Used for the confetti and for the flame's embers and smoke.
 ///
-/// Like `ParticleBurst`, every frame is computed from the time alone, so there is no simulation to keep in step.
+/// Every frame is computed from the time alone, so there is no simulation to keep in step.
 struct PixelConfetti: View {
     enum Style {
         /// A small fountain that leaps up and falls back.
@@ -12,6 +13,17 @@ struct PixelConfetti: View {
         case burst
         /// Falls from the top across the whole view.
         case rain
+        /// Spirals in to the origin.
+        case gather
+        /// Drifts up from the origin and spreads.
+        case smoke
+    }
+
+    enum Shapes {
+        /// Blocks, pluses, diamonds and bits.
+        case confetti
+        /// Small blocks that shrink to a single pixel as they burn out.
+        case embers
     }
 
     static let palette: [Color] = [Theme.accent, .orange, StreakStyle.gold, .cyan, .primary]
@@ -20,6 +32,7 @@ struct PixelConfetti: View {
     var style = Style.burst
     var count = 40
     var colors = PixelConfetti.palette
+    var shapes = Shapes.confetti
     /// One cell of the grid everything snaps to, in points.
     var pixel: CGFloat = 3
     var duration = 1.4
@@ -68,7 +81,7 @@ struct PixelConfetti: View {
             let life = duration * Double.random(in: 0.6...1.2, using: &random)
             let across = Double.random(in: 0...1, using: &random)
             let wait = duration * Double.random(in: 0...0.5, using: &random)
-            let sprite = Self.sprite(Double.random(in: 0..<1, using: &random))
+            let roll = Double.random(in: 0..<1, using: &random)
             let tint = Int.random(in: 0..<colors.count, using: &random)
             let glitches = Double.random(in: 0..<1, using: &random) < 0.2
             let trails = Double.random(in: 0..<1, using: &random) < 0.5
@@ -77,13 +90,14 @@ struct PixelConfetti: View {
             let t = style == .rain ? time - wait : time
             let progress = t / life
             guard t >= 0, progress < 1 else { continue }
-            // Blink out over the last stretch instead of fading.
+            // Blink out over the last stretch instead of fading; gathering pixels blink in instead.
             let frame = Int((t * fps).rounded())
-            if progress > 0.7, frame / 2 % 2 == 1 { continue }
+            let blinking = style == .gather ? progress < 0.2 : progress > 0.7
+            if blinking, frame / 2 % 2 == 1 { continue }
 
             let angle: Double = switch style {
             case .pop: -.pi / 2 + (spread - 0.5) * 1.3
-            case .burst, .rain: spread * 2 * .pi
+            case .burst, .rain, .gather, .smoke: spread * 2 * .pi
             }
             func position(_ t: Double) -> CGPoint {
                 switch style {
@@ -97,6 +111,15 @@ struct PixelConfetti: View {
                     // The sway snaps to the grid, so it reads as the odd one-cell hop.
                     return CGPoint(x: size.width * across + sin(t * 3 + angle) * pixel * 3,
                                    y: -pixel * 6 + (size.height + pixel * 12) * t / life)
+                case .gather:
+                    let progress = t / life
+                    let distance = Double(reach) * (0.5 + power) * pow(1 - progress, 1.6)
+                    let turned = angle + progress * 3
+                    return CGPoint(x: centre.x + cos(turned) * distance, y: centre.y + sin(turned) * distance)
+                case .smoke:
+                    let rise = Double(reach) * power * (1 - exp(-2 * t))
+                    return CGPoint(x: centre.x + (across - 0.5) * rise * 1.4 + sin(t * 4 + angle) * pixel,
+                                   y: centre.y - rise)
                 }
             }
 
@@ -112,6 +135,11 @@ struct PixelConfetti: View {
                 }
             }
 
+            let sprite = switch shapes {
+            case .confetti: Self.sprite(roll)
+            // Embers start as a block or a single pixel, and blocks burn down to one.
+            case .embers: roll < 0.6 && progress < 0.5 ? Self.sprites[0].sprite : Self.dot
+            }
             let p = position(t)
             let left = snap(p.x - CGFloat(sprite.width) * pixel / 2)
             let top = snap(p.y - CGFloat(sprite.height) * pixel / 2)
@@ -149,6 +177,8 @@ struct PixelConfetti: View {
         (0.15, Sprite([".#.", "##.", ".#.", ".#.", "###"])),
         (0.15, Sprite([".#.", "#.#", "#.#", "#.#", ".#."])),
     ]
+
+    private static let dot = Sprite(["#"])
 
     private static func sprite(_ roll: Double) -> Sprite {
         var left = roll

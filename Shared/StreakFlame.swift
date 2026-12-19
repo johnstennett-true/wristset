@@ -8,7 +8,8 @@ enum StreakStyle {
     static let confetti: [Color] = [Theme.accent, .orange, gold, .white, .pink]
 }
 
-/// Three nested flames that sway on their own when `flickers` is set.
+/// A pixel-art flame: three nested tongues drawn on a 12 × 14 grid. With `flickers` set it crackles,
+/// stepping a few times a second like a game sprite instead of swaying smoothly.
 struct StreakFlame: View {
     var size: CGFloat
     var lit = true
@@ -16,120 +17,193 @@ struct StreakFlame: View {
     var flickers = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let columns = 12
+    private static let rows = 14
+    /// Slower than the confetti: a flame should crackle, not buzz.
+    private static let fps = 10.0
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !flickers || !lit || reduceMotion)) { context in
-            let t = flickers && lit && !reduceMotion ? context.date.timeIntervalSinceReferenceDate : 0
-            ZStack(alignment: .bottom) {
-                layer(1, colors: outer, wave: wave(t, 7.1))
-                layer(0.68, colors: middle, wave: wave(t, 9.7))
-                layer(0.38, colors: inner, wave: wave(t, 12.3))
-            }
+        let animating = flickers && lit && !reduceMotion
+        TimelineView(.animation(minimumInterval: 1 / Self.fps, paused: !animating)) { context in
+            let t = animating ? (context.date.timeIntervalSinceReferenceDate * Self.fps).rounded(.down) / Self.fps : 0
+            Canvas { canvas, area in draw(&canvas, area: area, t: t) }
         }
-        .frame(width: size, height: size * 1.15, alignment: .bottom)
+        .frame(width: size, height: size * 1.15)
         .accessibilityHidden(true)
     }
 
-    private var outer: [Color] {
-        !lit ? [.gray.opacity(0.7), .gray] : gold ? [.orange, Color(red: 0.8, green: 0.5, blue: 0)] : [.red, Theme.accent]
-    }
-    private var middle: [Color] {
-        !lit ? [.gray.opacity(0.4), .gray.opacity(0.7)] : gold ? [StreakStyle.gold, .orange] : [.orange, .red]
-    }
-    private var inner: [Color] {
-        !lit ? [.gray.opacity(0.25), .gray.opacity(0.4)] : gold ? [.white, StreakStyle.gold] : [.yellow, .orange]
+    private struct Tongue {
+        let scale: Double
+        let top: Color
+        let bottom: Color
+        /// How fast it flickers.
+        var speed = 0.0
     }
 
-    /// Two sine waves that don't line up read as flicker.
-    private func wave(_ t: Double, _ speed: Double) -> Double {
-        t == 0 ? 0 : (sin(t * speed) + sin(t * speed * 1.7 + 1)) / 2
+    /// Outside in.
+    private var tongues: [Tongue] {
+        if !lit {
+            return [Tongue(scale: 1, top: .gray.opacity(0.7), bottom: .gray),
+                    Tongue(scale: 0.7, top: .gray.opacity(0.4), bottom: .gray.opacity(0.7)),
+                    Tongue(scale: 0.44, top: .gray.opacity(0.25), bottom: .gray.opacity(0.4))]
+        }
+        if gold {
+            return [Tongue(scale: 1, top: .orange, bottom: Color(red: 0.8, green: 0.5, blue: 0), speed: 7.1),
+                    Tongue(scale: 0.7, top: StreakStyle.gold, bottom: .orange, speed: 9.7),
+                    Tongue(scale: 0.44, top: .white, bottom: StreakStyle.gold, speed: 12.3)]
+        }
+        return [Tongue(scale: 1, top: .red, bottom: Theme.accent, speed: 7.1),
+                Tongue(scale: 0.7, top: .orange, bottom: .red, speed: 9.7),
+                Tongue(scale: 0.44, top: .yellow, bottom: .orange, speed: 12.3)]
     }
 
-    private func layer(_ scale: CGFloat, colors: [Color], wave: Double) -> some View {
-        Image(systemName: "flame.fill")
-            .resizable()
-            .scaledToFit()
-            .frame(width: size * scale, height: size * 1.15 * scale)
-            .foregroundStyle(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-            .scaleEffect(x: 1 - wave * 0.03, y: 1 + wave * 0.06, anchor: .bottom)
-            .rotationEffect(.degrees(wave * 2.5), anchor: .bottom)
-            .padding(.bottom, scale < 1 ? size * 0.06 : 0)
+    private func draw(_ canvas: inout GraphicsContext, area: CGSize, t: Double) {
+        let side = min(area.width / CGFloat(Self.columns), area.height / CGFloat(Self.rows))
+        let left = (area.width - side * CGFloat(Self.columns)) / 2
+        let top = area.height - side * CGFloat(Self.rows)
+        let gap = side >= 3 ? side * 0.15 : 0
+        let layers = tongues
+        // The innermost tongue that covers a cell wins.
+        var grid: [[(layer: Int, upper: Bool)?]] = (0..<Self.rows).map { row in
+            (0..<Self.columns).map { column in
+                let u = (Double(column) + 0.5) / Double(Self.columns) * 2 - 1
+                let v = (Double(row) + 0.5) / Double(Self.rows)
+                return layers.indices.reversed().lazy.compactMap { index in
+                    covers(u: u, v: v, layer: layers[index], outer: index == 0, t: t).map { (index, $0) }
+                }.first
+            }
+        }
+        // Bottom up, drop cells with nothing under them, so no stray pixel floats above the tip.
+        for row in stride(from: Self.rows - 2, through: 0, by: -1) {
+            for column in 0..<Self.columns where grid[row][column] != nil {
+                let below = max(column - 1, 0)...min(column + 1, Self.columns - 1)
+                if below.allSatisfy({ grid[row + 1][$0] == nil }) { grid[row][column] = nil }
+            }
+        }
+        // One path per colour, so the whole flame is six fills.
+        var paths = Array(repeating: Path(), count: layers.count * 2)
+        for (row, cells) in grid.enumerated() {
+            for (column, cell) in cells.enumerated() {
+                guard let cell else { continue }
+                paths[cell.layer * 2 + (cell.upper ? 0 : 1)].addRect(
+                    CGRect(x: left + CGFloat(column) * side, y: top + CGFloat(row) * side, width: side, height: side)
+                        .insetBy(dx: gap, dy: gap))
+            }
+        }
+        for (index, layer) in layers.enumerated() {
+            canvas.fill(paths[index * 2], with: .color(layer.top))
+            canvas.fill(paths[index * 2 + 1], with: .color(layer.bottom))
+        }
+    }
+
+    /// Nil if the tongue misses the cell, otherwise whether the cell is in its upper, lighter half.
+    private func covers(u: Double, v: Double, layer: Tongue, outer: Bool, t: Double) -> Bool? {
+        // Two sine waves that don't line up read as flicker.
+        let wave = t == 0 ? 0 : (sin(t * layer.speed) + sin(t * layer.speed * 1.7 + 1)) / 2
+        // Inner tongues sit a little above the base, inside the outer one.
+        let base = layer.scale < 1 ? 0.06 : 0
+        var y = (v - (1 - base - layer.scale)) / layer.scale
+        // The tip reaches up and drops back.
+        let lift = wave * 0.06
+        y = (y + lift) / (1 + lift)
+        guard y >= 0, y <= 1 else { return nil }
+        // The tip sways more than the base.
+        let x = (u / layer.scale) - wave * 0.3 * pow(1 - y, 2)
+        // A teardrop: a narrow, pointed top that swells into a round bottom.
+        let neck = 0.58
+        var half = y < neck ? 0.8 * pow(y / neck, 1.3) : 0.8 * sqrt(max(0, 1 - pow((y - neck) / (1 - neck), 2)))
+        // Tongues that climb the edges, out of step on each side.
+        let phase = layer.speed * t + (x < 0 ? 0 : 2.1)
+        half += 0.2 * sin(y * 11 - phase) * pow(1 - y, 1.5) * (outer ? 1 : 0.6)
+        guard abs(x) < half else { return nil }
+        return y < 0.5
     }
 }
 
-/// Particles computed from the time alone, so there is no simulation to keep in step.
-struct ParticleBurst: View {
-    enum Style {
-        /// Fly out, then fall.
-        case burst
-        /// Spiral in to the centre.
-        case gather
+/// A ring drawn in grid cells. `trim` fills it clockwise from the top a cell at a time,
+/// and animating it steps round like a loading bar on an old screen.
+struct PixelRing: View, Animatable {
+    var trim = 1.0
+    var colors: [Color]
+    var lineWidth: CGFloat
+    var pixel: CGFloat = 3
+
+    var animatableData: Double {
+        get { trim }
+        set { trim = newValue }
     }
 
-    var count: Int
-    var colors: [Color]
-    var style = Style.burst
-    var duration = 1.4
-    var delay = 0.0
-    /// Where the burst starts, as a fraction of the view.
-    var origin = UnitPoint.center
-    var reach: CGFloat = 220
-    var seed: UInt64 = 1
+    var body: some View {
+        Canvas { canvas, area in
+            Self.draw(&canvas, area: area, radius: min(area.width, area.height) / 2 - lineWidth / 2,
+                      lineWidth: lineWidth, trim: trim, colors: colors, pixel: pixel)
+        }
+        .accessibilityHidden(true)
+    }
 
+    /// Bands of `colors` go round the ring in order.
+    static func draw(_ canvas: inout GraphicsContext, area: CGSize, radius: CGFloat, lineWidth: CGFloat,
+                     trim: Double, colors: [Color], pixel: CGFloat) {
+        guard !colors.isEmpty, trim > 0, lineWidth > 0 else { return }
+        let columns = Int(area.width / pixel), rows = Int(area.height / pixel)
+        let left = (area.width - CGFloat(columns) * pixel) / 2
+        let top = (area.height - CGFloat(rows) * pixel) / 2
+        let centre = CGPoint(x: area.width / 2, y: area.height / 2)
+        let gap = pixel >= 3 ? pixel * 0.15 : 0
+        let bands = colors.count == 1 ? 1 : colors.count * 2
+        var paths = Array(repeating: Path(), count: colors.count)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let x = left + (CGFloat(column) + 0.5) * pixel - centre.x
+                let y = top + (CGFloat(row) + 0.5) * pixel - centre.y
+                guard abs((x * x + y * y).squareRoot() - radius) <= lineWidth / 2 else { continue }
+                // Clockwise from twelve o'clock, 0 to 1.
+                var angle = atan2(Double(x), Double(-y)) / (2 * .pi)
+                if angle < 0 { angle += 1 }
+                guard angle <= trim else { continue }
+                paths[Int(angle * Double(bands)) % colors.count].addRect(
+                    CGRect(x: left + CGFloat(column) * pixel, y: top + CGFloat(row) * pixel,
+                           width: pixel, height: pixel).insetBy(dx: gap, dy: gap))
+            }
+        }
+        for (index, color) in colors.enumerated() { canvas.fill(paths[index], with: .color(color)) }
+    }
+}
+
+/// A pixel ring that bursts outward once and thins away.
+struct PixelShockwave: View {
+    let color: Color
+    var delay = 0.0
+    /// The ring's starting diameter. It spreads to a bit over three times that.
+    var diameter: CGFloat = 130
+    var pixel: CGFloat = 3
+
+    private static let duration = 0.7
+    private static let fps = 24.0
     @State private var start = Date()
     @State private var finished = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if !reduceMotion {
-            TimelineView(.animation(paused: finished)) { context in
-                Canvas { canvas, size in
-                    let elapsed = context.date.timeIntervalSince(start) - delay
-                    guard elapsed >= 0, !finished else { return }
-                    draw(&canvas, size: size, elapsed: elapsed)
+            TimelineView(.animation(minimumInterval: 1 / Self.fps, paused: finished)) { context in
+                Canvas { canvas, area in
+                    let elapsed = (context.date.timeIntervalSince(start) - delay) * Self.fps
+                    let progress = elapsed.rounded(.down) / Self.fps / Self.duration
+                    guard progress >= 0, progress < 1, !finished else { return }
+                    let eased = 1 - pow(1 - progress, 2)
+                    canvas.opacity = 0.9 * (1 - eased)
+                    PixelRing.draw(&canvas, area: area, radius: diameter / 2 * (1 + 2.2 * eased),
+                                   lineWidth: max(pixel, 12 - 11 * eased), trim: 1, colors: [color], pixel: pixel)
                 }
             }
+            .frame(width: diameter * 3.4, height: diameter * 3.4)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task {
-                try? await Task.sleep(for: .seconds(delay + duration * 1.3))
+                try? await Task.sleep(for: .seconds(delay + Self.duration))
                 finished = true
             }
-        }
-    }
-
-    private func draw(_ canvas: inout GraphicsContext, size: CGSize, elapsed: Double) {
-        var random = SeededGenerator(seed: seed)
-        let centre = CGPoint(x: size.width * origin.x, y: size.height * origin.y)
-        for _ in 0..<min(count, 300) {
-            // Every particle draws the same numbers each frame, whether or not it is visible.
-            let angle = Double.random(in: 0..<(2 * .pi), using: &random)
-            let power = Double.random(in: 0.35...1, using: &random)
-            let radius = CGFloat.random(in: 2...5, using: &random)
-            let life = duration * Double.random(in: 0.6...1.3, using: &random)
-            let color = colors.randomElement(using: &random) ?? .orange
-            let progress = elapsed / life
-            guard progress < 1 else { continue }
-
-            let point: CGPoint
-            var opacity = 1 - progress * progress
-            switch style {
-            case .burst:
-                // Drag slows the launch; gravity takes over later.
-                let travel = Double(reach) * power * (1 - exp(-3.5 * elapsed))
-                point = CGPoint(x: centre.x + cos(angle) * travel,
-                                y: centre.y + sin(angle) * travel + 140 * elapsed * elapsed)
-            case .gather:
-                let left = pow(1 - progress, 1.6)
-                let distance = Double(reach) * (0.5 + power) * left
-                let turned = angle + progress * 3
-                point = CGPoint(x: centre.x + cos(turned) * distance, y: centre.y + sin(turned) * distance)
-                opacity = min(1, progress * 3)
-            }
-
-            canvas.opacity = opacity
-            let r = radius * (1 - progress * 0.5)
-            canvas.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
-                        with: .color(color))
         }
     }
 }

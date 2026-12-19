@@ -16,7 +16,7 @@ struct WatchHomeView: View {
             List {
                 if let count = store.streakSummary?.current(on: Streak.dayNumber(Date())) {
                     HStack(spacing: 6) {
-                        Image(systemName: "flame.fill").foregroundStyle(.orange)
+                        StreakFlame(size: 14)
                         Text("\(count) day streak").font(.headline).monospacedDigit()
                     }
                     .accessibilityElement(children: .combine)
