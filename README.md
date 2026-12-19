@@ -41,6 +41,8 @@ Barcode lookups send the scanned product code to Open Food Facts.
 | | |
 |---|---|
 | **Live two-device workouts** | Start on iPhone and the Watch opens the same session. Sets logged on either show up on both. |
+| **Workout Live Activity** | See elapsed time, the next exercise, and set count on the Lock Screen and Dynamic Island during a workout. |
+| **Home Screen widgets** | Glance at weekly training consistency, the next planned workout, recent volume, and progress on a selected lift. |
 | **Exercise library** | Searchable catalog of common exercises in SQLite, so history is tracked consistently by name. |
 | **Templates** | Build reusable workouts and sync them to the watch. |
 | **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
@@ -62,6 +64,10 @@ open Wristset.xcodeproj
 ```
 
 Then run the `Wristset` scheme on a paired iPhone and Watch.
+
+Workout Live Activities require Live Activities to be enabled for Wristset in iOS Settings.
+Home Screen widgets share a compact workout summary through the `group.net.truelabsllc.wristset` App Group. Enable
+App Groups for both the iOS app and widget extension identifiers in the Apple Developer portal before signing.
 
 Food search uses a free [USDA FoodData Central key](https://fdc.nal.usda.gov/api-key-signup). Put it in
 `Config/Secrets.xcconfig`, which git ignores, then build:

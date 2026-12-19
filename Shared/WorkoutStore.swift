@@ -45,7 +45,14 @@ final class WorkoutStore: ObservableObject {
     @Published private(set) var exercises: [Exercise] = []
     /// The workout in progress, shared with the other device.
     @Published private(set) var liveState = LiveState() {
-        didSet { if liveState != oldValue { save { try $0.saveLive(liveState) } } }
+        didSet {
+            guard liveState != oldValue else { return }
+            save { try $0.saveLive(liveState) }
+            #if os(iOS)
+            let workout = liveState.current
+            Task { await WorkoutLiveActivityManager.shared.sync(with: workout) }
+            #endif
+        }
     }
     var live: LiveWorkout? { liveState.current }
 
@@ -115,6 +122,9 @@ final class WorkoutStore: ObservableObject {
             if await health.recover(), liveState.current == nil { await health.end(nil) }
         }
         Task { await record() }
+        #else
+        let workout = liveState.current
+        Task { await WorkoutLiveActivityManager.shared.sync(with: workout) }
         #endif
     }
 

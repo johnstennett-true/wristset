@@ -25,6 +25,7 @@ targets:
       testTargets: [WristsetTests]
     dependencies:
       - target: WristsetWatch
+      - target: WristsetLiveActivity
       - package: Firebase
         product: FirebaseAnalytics
       - package: Firebase
@@ -54,6 +55,8 @@ targets:
       path: Wristset/Wristset.entitlements
       properties:
         com.apple.developer.healthkit: true
+        com.apple.security.application-groups:
+          - group.net.truelabsllc.wristset
     info:
       path: Wristset/Info.plist
       properties:
@@ -64,6 +67,7 @@ targets:
         NSCameraUsageDescription: Scan a food barcode to look up its nutrition information.
         CFBundleDisplayName: Wristset
         USDAAPIKey: $(USDA_API_KEY)
+        NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         CFBundleURLTypes:
@@ -81,6 +85,30 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
         OTHER_LDFLAGS: "$(inherited) -ObjC"
+  WristsetLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - WristsetLiveActivity
+      - Wristset/WorkoutActivityAttributes.swift
+      - Shared/Models.swift
+      - Shared/WorkoutWidgetData.swift
+    entitlements:
+      path: WristsetLiveActivity/WristsetLiveActivity.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.net.truelabsllc.wristset
+    info:
+      path: WristsetLiveActivity/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.truelabsllc.wristset.liveactivity
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
   WristsetWatch:
     type: application
     platform: watchOS
@@ -120,6 +148,7 @@ targets:
       - Shared/Reminders.swift
       - Shared/Streak.swift
       - Shared/WorkoutImport.swift
+      - Shared/WorkoutWidgetData.swift
     scheme:
       testTargets: [WristsetTests]
     settings:
