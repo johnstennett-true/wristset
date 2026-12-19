@@ -182,16 +182,19 @@ struct MilestoneView: View {
         ZStack {
             background
             if milestone >= 100, slammed {
-                ParticleBurst(count: 140, colors: StreakStyle.confetti, style: .confetti, duration: 3.2, seed: 7)
+                PixelConfetti(style: .rain, count: 160, colors: StreakStyle.confetti, duration: 3.2, seed: 7)
                     .ignoresSafeArea()
             }
             if milestone >= 365, slammed {
-                ForEach(Array([UnitPoint(x: 0.2, y: 0.22), UnitPoint(x: 0.8, y: 0.18), UnitPoint(x: 0.5, y: 0.12)]
-                    .enumerated()), id: \.offset) { index, point in
-                    ParticleBurst(count: 70, colors: StreakStyle.confetti, delay: 0.5 + Double(index) * 0.45,
-                                  origin: point, reach: 140, seed: UInt64(index + 11))
-                        .ignoresSafeArea()
+                GeometryReader { proxy in
+                    ForEach(Array([UnitPoint(x: 0.2, y: 0.22), UnitPoint(x: 0.8, y: 0.18), UnitPoint(x: 0.5, y: 0.12)]
+                        .enumerated()), id: \.offset) { index, point in
+                        PixelConfetti(count: 70, colors: StreakStyle.confetti, delay: 0.5 + Double(index) * 0.45,
+                                      origin: CGPoint(x: proxy.size.width * point.x, y: proxy.size.height * point.y),
+                                      reach: 140, seed: UInt64(index + 11))
+                    }
                 }
+                .ignoresSafeArea()
             }
             content
         }

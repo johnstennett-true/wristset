@@ -1,0 +1,238 @@
+import SwiftUI
+
+/// Confetti made of pixels instead of paper: square sprites and tiny bitmap digits that sit on a grid,
+/// move at a low frame rate, leave stepped trails and blink out instead of fading, like an old game screen.
+///
+/// Like `ParticleBurst`, every frame is computed from the time alone, so there is no simulation to keep in step.
+struct PixelConfetti: View {
+    enum Style {
+        /// A small fountain that leaps up and falls back.
+        case pop
+        /// Flies out in every direction, then falls.
+        case burst
+        /// Falls from the top across the whole view.
+        case rain
+    }
+
+    static let palette: [Color] = [Theme.accent, .orange, StreakStyle.gold, .cyan, .primary]
+    static let golden: [Color] = [StreakStyle.gold, .yellow, .orange, .primary]
+
+    var style = Style.burst
+    var count = 40
+    var colors = PixelConfetti.palette
+    /// One cell of the grid everything snaps to, in points.
+    var pixel: CGFloat = 3
+    var duration = 1.4
+    var delay = 0.0
+    /// Where `pop` and `burst` start, in the view's own coordinates. Nil is the middle.
+    var origin: CGPoint?
+    var reach: CGFloat = 200
+    var seed: UInt64 = 1
+    /// Low on purpose: the stepping is the look.
+    var fps = 24.0
+
+    /// How long until the last pixel is gone, after `delay`.
+    var lifetime: Double { duration * (style == .rain ? 1.7 : 1.25) }
+
+    @State private var start = Date()
+    @State private var finished = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if !reduceMotion {
+            TimelineView(.animation(minimumInterval: 1 / fps, paused: finished)) { context in
+                Canvas { canvas, size in
+                    let elapsed = context.date.timeIntervalSince(start) - delay
+                    guard elapsed >= 0, !finished else { return }
+                    draw(&canvas, size: size, time: (elapsed * fps).rounded(.down) / fps)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task {
+                try? await Task.sleep(for: .seconds(delay + lifetime))
+                finished = true
+            }
+        }
+    }
+
+    private func draw(_ canvas: inout GraphicsContext, size: CGSize, time: Double) {
+        guard !colors.isEmpty else { return }
+        var random = SeededGenerator(seed: seed)
+        let centre = origin ?? CGPoint(x: size.width / 2, y: size.height / 2)
+        let gap = pixel >= 3 ? pixel * 0.15 : 0
+        for _ in 0..<min(count, 300) {
+            // Every particle draws the same numbers each frame, whether or not it is visible.
+            let spread = Double.random(in: 0..<1, using: &random)
+            let power = Double.random(in: 0.35...1, using: &random)
+            let life = duration * Double.random(in: 0.6...1.2, using: &random)
+            let across = Double.random(in: 0...1, using: &random)
+            let wait = duration * Double.random(in: 0...0.5, using: &random)
+            let sprite = Self.sprite(Double.random(in: 0..<1, using: &random))
+            let tint = Int.random(in: 0..<colors.count, using: &random)
+            let glitches = Double.random(in: 0..<1, using: &random) < 0.2
+            let trails = Double.random(in: 0..<1, using: &random) < 0.5
+
+            // Rain arrives in a shower, not all at once.
+            let t = style == .rain ? time - wait : time
+            let progress = t / life
+            guard t >= 0, progress < 1 else { continue }
+            // Blink out over the last stretch instead of fading.
+            let frame = Int((t * fps).rounded())
+            if progress > 0.7, frame / 2 % 2 == 1 { continue }
+
+            let angle: Double = switch style {
+            case .pop: -.pi / 2 + (spread - 0.5) * 1.3
+            case .burst, .rain: spread * 2 * .pi
+            }
+            func position(_ t: Double) -> CGPoint {
+                switch style {
+                case .pop, .burst:
+                    // Drag slows the launch; gravity takes over later.
+                    let travel = Double(reach) * power * (1 - exp(-3.5 * t))
+                    let gravity = style == .pop ? 280.0 : 140.0
+                    return CGPoint(x: centre.x + cos(angle) * travel,
+                                   y: centre.y + sin(angle) * travel + gravity * t * t)
+                case .rain:
+                    // The sway snaps to the grid, so it reads as the odd one-cell hop.
+                    return CGPoint(x: size.width * across + sin(t * 3 + angle) * pixel * 3,
+                                   y: -pixel * 6 + (size.height + pixel * 12) * t / life)
+                }
+            }
+
+            // Some pixels cycle through the palette, like a glitching screen.
+            let color = colors[glitches ? (tint + frame / 3) % colors.count : tint]
+            if trails {
+                for (back, opacity) in [(2.0, 0.2), (1.0, 0.45)] where t - back / fps >= 0 {
+                    let p = position(t - back / fps)
+                    canvas.opacity = opacity
+                    canvas.fill(Path(CGRect(x: snap(p.x), y: snap(p.y), width: pixel, height: pixel)
+                                        .insetBy(dx: gap, dy: gap)),
+                                with: .color(color))
+                }
+            }
+
+            let p = position(t)
+            let left = snap(p.x - CGFloat(sprite.width) * pixel / 2)
+            let top = snap(p.y - CGFloat(sprite.height) * pixel / 2)
+            var path = Path()
+            for cell in sprite.cells {
+                path.addRect(CGRect(x: left + CGFloat(cell.x) * pixel, y: top + CGFloat(cell.y) * pixel,
+                                    width: pixel, height: pixel).insetBy(dx: gap, dy: gap))
+            }
+            canvas.opacity = 1
+            canvas.fill(path, with: .color(color))
+        }
+    }
+
+    private func snap(_ value: CGFloat) -> CGFloat { (value / pixel).rounded(.down) * pixel }
+
+    private struct Sprite {
+        let width: Int
+        let height: Int
+        let cells: [(x: Int, y: Int)]
+
+        init(_ rows: [String]) {
+            height = rows.count
+            width = rows.map(\.count).max() ?? 0
+            cells = rows.enumerated().flatMap { y, row in
+                row.enumerated().compactMap { x, character in character == "#" ? (x, y) : nil }
+            }
+        }
+    }
+
+    /// Mostly blocks, with the odd plus, diamond and bit mixed in.
+    private static let sprites: [(weight: Double, sprite: Sprite)] = [
+        (0.35, Sprite(["##", "##"])),
+        (0.2, Sprite([".#.", "###", ".#."])),
+        (0.15, Sprite([".#.", "#.#", ".#."])),
+        (0.15, Sprite([".#.", "##.", ".#.", ".#.", "###"])),
+        (0.15, Sprite([".#.", "#.#", "#.#", "#.#", ".#."])),
+    ]
+
+    private static func sprite(_ roll: Double) -> Sprite {
+        var left = roll
+        for entry in sprites {
+            if left < entry.weight { return entry.sprite }
+            left -= entry.weight
+        }
+        return sprites[0].sprite
+    }
+}
+
+/// One celebration waiting to play in a `ConfettiLayer`.
+struct ConfettiBurst: Identifiable, Equatable {
+    let id = UUID()
+    let kind: SetCelebration
+    /// Where it starts, in global coordinates. Nil is the middle of the layer.
+    var origin: CGPoint?
+    let seed = UInt64.random(in: 1...UInt64.max)
+}
+
+/// Plays queued bursts over whatever it covers, without taking touches.
+struct ConfettiLayer: View {
+    @Binding var bursts: [ConfettiBurst]
+
+    #if os(watchOS)
+    private let pixel: CGFloat = 2
+    private let scale: CGFloat = 0.5
+    private let density = 0.6
+    #else
+    private let pixel: CGFloat = 3
+    private let scale: CGFloat = 1
+    private let density = 1.0
+    #endif
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
+            ZStack {
+                ForEach(bursts) { burst in
+                    let origin = burst.origin.map { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }
+                    let pieces = pieces(burst, origin: origin)
+                    ZStack { ForEach(pieces.indices, id: \.self) { pieces[$0] } }
+                        .task {
+                            let end = pieces.map { $0.delay + $0.lifetime }.max() ?? 0
+                            try? await Task.sleep(for: .seconds(end))
+                            bursts.removeAll { $0.id == burst.id }
+                        }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func pieces(_ burst: ConfettiBurst, origin: CGPoint?) -> [PixelConfetti] {
+        func make(_ style: PixelConfetti.Style, _ count: Int, colors: [Color] = PixelConfetti.palette,
+                  duration: Double, delay: Double = 0, reach: CGFloat, salt: UInt64 = 0) -> PixelConfetti {
+            PixelConfetti(style: style, count: Int(Double(count) * density), colors: colors, pixel: pixel,
+                          duration: duration, delay: delay, origin: origin, reach: reach * scale,
+                          seed: burst.seed &+ salt)
+        }
+        switch burst.kind {
+        case .set:
+            return [make(.pop, 18, duration: 0.9, reach: 110)]
+        case .exercise:
+            return [make(.burst, 45, duration: 1.3, reach: 180)]
+        case .goal:
+            return [make(.burst, 60, colors: PixelConfetti.golden, duration: 1.5, reach: 220),
+                    make(.pop, 24, colors: PixelConfetti.golden, duration: 1.1, delay: 0.2, reach: 140, salt: 1)]
+        case .workout:
+            return [make(.burst, 60, duration: 1.4, reach: 220),
+                    make(.rain, 140, duration: 2.6, delay: 0.15, reach: 0, salt: 1)]
+        }
+    }
+}
+
+/// Remembers a view's on-screen frame without redrawing anything as it scrolls.
+final class FrameBox {
+    var frame = CGRect.zero
+    var centre: CGPoint? { frame == .zero ? nil : CGPoint(x: frame.midX, y: frame.midY) }
+}
+
+extension View {
+    func trackFrame(in box: FrameBox) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { box.frame = $0 }
+    }
+}

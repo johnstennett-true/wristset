@@ -9,6 +9,8 @@ struct WatchWorkoutView: View {
     @State private var reps = 8
     @State private var confirmFinish = false
     @State private var confirmDiscard = false
+    @State private var bursts: [ConfettiBurst] = []
+    @State private var logButton = FrameBox()
 
     private let restSeconds: TimeInterval = 90
 
@@ -53,6 +55,7 @@ struct WatchWorkoutView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
+                .trackFrame(in: logButton)
 
                 if let restEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -95,6 +98,7 @@ struct WatchWorkoutView: View {
                 }
             }
         }
+        .overlay { ConfettiLayer(bursts: $bursts).ignoresSafeArea() }
         .navigationBarBackButtonHidden()
         .onAppear(perform: loadDefaults)
         .onChange(of: current?.id) { loadDefaults() }
@@ -123,8 +127,10 @@ struct WatchWorkoutView: View {
 
     private func logSet() {
         guard let current else { return }
+        let kind = store.live?.celebration(forLogging: current.name) ?? .set
         store.logSet(exercise: current.name, reps: reps, weightKg: store.unit.toKg(weight))
-        WKInterfaceDevice.current().play(.success)
+        bursts.append(ConfettiBurst(kind: kind, origin: kind == .set ? logButton.centre : nil))
+        WKInterfaceDevice.current().play(kind == .set ? .success : .notification)
     }
 
     private func removeLastSet() {

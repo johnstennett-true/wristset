@@ -129,3 +129,24 @@ struct LiveState: Codable, Equatable {
         if closed.count > 20 { closed.removeFirst(closed.count - 20) }
     }
 }
+
+/// What a logged set achieved, from least to most, for picking how big a celebration to play.
+enum SetCelebration: Int, Comparable {
+    case set, exercise, goal, workout
+    static func < (a: SetCelebration, b: SetCelebration) -> Bool { a.rawValue < b.rawValue }
+}
+
+extension LiveWorkout {
+    /// What logging one more set of `exercise` would achieve. Only the set that reaches a target counts,
+    /// so sets past it don't celebrate again.
+    func celebration(forLogging exercise: String, reachesGoal: Bool = false) -> SetCelebration {
+        func done(_ planned: TemplateExercise) -> Int { sets.filter { $0.exerciseName == planned.name }.count }
+        let planned = exercises.filter { $0.targetSets > 0 }
+        let finishesExercise = planned.contains { $0.name == exercise && done($0) + 1 == $0.targetSets }
+        if finishesExercise, planned.allSatisfy({ $0.name == exercise || done($0) >= $0.targetSets }) {
+            return .workout
+        }
+        if reachesGoal { return .goal }
+        return finishesExercise ? .exercise : .set
+    }
+}

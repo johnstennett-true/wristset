@@ -63,8 +63,6 @@ struct ParticleBurst: View {
         case burst
         /// Spiral in to the centre.
         case gather
-        /// Paper that tumbles down from above.
-        case confetti
     }
 
     var count: Int
@@ -108,8 +106,6 @@ struct ParticleBurst: View {
             let power = Double.random(in: 0.35...1, using: &random)
             let radius = CGFloat.random(in: 2...5, using: &random)
             let life = duration * Double.random(in: 0.6...1.3, using: &random)
-            let across = Double.random(in: 0...1, using: &random)
-            let spin = Double.random(in: -9...9, using: &random)
             let color = colors.randomElement(using: &random) ?? .orange
             let progress = elapsed / life
             guard progress < 1 else { continue }
@@ -128,31 +124,18 @@ struct ParticleBurst: View {
                 let turned = angle + progress * 3
                 point = CGPoint(x: centre.x + cos(turned) * distance, y: centre.y + sin(turned) * distance)
                 opacity = min(1, progress * 3)
-            case .confetti:
-                point = CGPoint(x: size.width * across + sin(elapsed * 4 + angle) * 14,
-                                y: -20 + (size.height + 40) * progress * (0.7 + power * 0.5))
-                opacity = min(1, (1 - progress) * 4)
             }
 
             canvas.opacity = opacity
-            if style == .confetti {
-                var piece = canvas
-                piece.translateBy(x: point.x, y: point.y)
-                piece.rotate(by: .radians(angle + spin * elapsed))
-                piece.fill(Path(CGRect(x: -radius, y: -radius * 1.8, width: radius * 2,
-                                       height: radius * 3.6 * abs(cos(spin * elapsed)) + 1)),
-                           with: .color(color))
-            } else {
-                let r = radius * (1 - progress * 0.5)
-                canvas.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
-                            with: .color(color))
-            }
+            let r = radius * (1 - progress * 0.5)
+            canvas.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2)),
+                        with: .color(color))
         }
     }
 }
 
 /// SplitMix64: the same seed gives the same particles on every frame.
-private struct SeededGenerator: RandomNumberGenerator {
+struct SeededGenerator: RandomNumberGenerator {
     private var state: UInt64
     init(seed: UInt64) { state = seed }
 
