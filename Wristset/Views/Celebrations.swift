@@ -81,7 +81,8 @@ struct DailyTickBanner: View {
                     StreakFlame(size: 40, flickers: true)
                         .modifier(FlamePop(trigger: counted))
                         .overlay {
-                            if counted { ParticleBurst(count: 14, colors: StreakStyle.fire, duration: 0.8, reach: 70)
+                            if counted { PixelConfetti(count: 14, colors: StreakStyle.fire, shapes: .embers,
+                                                       duration: 0.8, reach: 70)
                                 .frame(width: 200, height: 200) }
                         }
                     VStack(alignment: .leading, spacing: 0) {
@@ -182,16 +183,19 @@ struct MilestoneView: View {
         ZStack {
             background
             if milestone >= 100, slammed {
-                ParticleBurst(count: 140, colors: StreakStyle.confetti, style: .confetti, duration: 3.2, seed: 7)
+                PixelConfetti(style: .rain, count: 160, colors: StreakStyle.confetti, duration: 3.2, seed: 7)
                     .ignoresSafeArea()
             }
             if milestone >= 365, slammed {
-                ForEach(Array([UnitPoint(x: 0.2, y: 0.22), UnitPoint(x: 0.8, y: 0.18), UnitPoint(x: 0.5, y: 0.12)]
-                    .enumerated()), id: \.offset) { index, point in
-                    ParticleBurst(count: 70, colors: StreakStyle.confetti, delay: 0.5 + Double(index) * 0.45,
-                                  origin: point, reach: 140, seed: UInt64(index + 11))
-                        .ignoresSafeArea()
+                GeometryReader { proxy in
+                    ForEach(Array([UnitPoint(x: 0.2, y: 0.22), UnitPoint(x: 0.8, y: 0.18), UnitPoint(x: 0.5, y: 0.12)]
+                        .enumerated()), id: \.offset) { index, point in
+                        PixelConfetti(count: 70, colors: StreakStyle.confetti, delay: 0.5 + Double(index) * 0.45,
+                                      origin: CGPoint(x: proxy.size.width * point.x, y: proxy.size.height * point.y),
+                                      reach: 140, seed: UInt64(index + 11))
+                    }
                 }
+                .ignoresSafeArea()
             }
             content
         }
@@ -264,15 +268,11 @@ struct MilestoneView: View {
 
     private var emblem: some View {
         ZStack {
-            Circle()
-                .trim(from: 0, to: ring)
-                .stroke(AngularGradient(colors: colors + [colors[0]], center: .center),
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            PixelRing(trim: ring, colors: colors, lineWidth: 10)
                 .frame(width: 190, height: 190)
             if !slammed {
-                ParticleBurst(count: style.particles / 2, colors: colors, style: .gather, duration: 0.55,
-                              reach: 150, seed: 3)
+                PixelConfetti(style: .gather, count: style.particles / 2, colors: colors, shapes: .embers,
+                              duration: 0.55, reach: 150, seed: 3)
                     .frame(width: 400, height: 400)
             } else {
                 shockwave(delay: 0)
@@ -282,10 +282,12 @@ struct MilestoneView: View {
                 .scaleEffect(slammed || reduceMotion ? 1 : 0.01)
                 .modifier(FlamePop(trigger: slammed))
             if slammed {
-                ParticleBurst(count: style.particles, colors: colors, duration: 1.6, reach: 260, seed: 5)
+                PixelConfetti(count: style.particles, colors: colors, shapes: .embers, duration: 1.6,
+                              reach: 260, seed: 5)
                     .frame(width: 600, height: 700)
                 // A quiet trickle that carries on after the burst.
-                ParticleBurst(count: 24, colors: colors, duration: 5, delay: 1.4, reach: 150, seed: 9)
+                PixelConfetti(count: 24, colors: colors, shapes: .embers, duration: 5, delay: 1.4,
+                              reach: 150, seed: 9)
                     .frame(width: 400, height: 500)
             }
         }
@@ -295,7 +297,7 @@ struct MilestoneView: View {
     }
 
     private func shockwave(delay: Double) -> some View {
-        Shockwave(color: gold ? StreakStyle.gold : .orange, delay: delay)
+        PixelShockwave(color: gold ? StreakStyle.gold : .orange, delay: delay)
     }
 
     private var medal: some View {
@@ -356,24 +358,5 @@ struct MilestoneView: View {
     private func pause(_ seconds: Double) async -> Bool {
         try? await Task.sleep(for: .seconds(seconds))
         return !Task.isCancelled
-    }
-}
-
-/// A ring that expands and fades once.
-private struct Shockwave: View {
-    let color: Color
-    let delay: Double
-    @State private var spread = false
-
-    var body: some View {
-        Circle()
-            .stroke(color, lineWidth: spread ? 1 : 12)
-            .frame(width: 130, height: 130)
-            .scaleEffect(spread ? 3.2 : 1)
-            .opacity(spread ? 0 : 0.9)
-            .allowsHitTesting(false)
-            .onAppear {
-                withAnimation(.easeOut(duration: 0.7).delay(delay)) { spread = true }
-            }
     }
 }

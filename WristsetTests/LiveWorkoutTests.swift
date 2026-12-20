@@ -80,4 +80,47 @@ final class LiveWorkoutTests: XCTestCase {
         XCTAssertEqual(state.receive(newer).ended.map(\.id), [older.id])
         XCTAssertEqual(state.current?.id, newer.id)
     }
+
+    // MARK: Celebrations
+
+    private func planned(_ logged: [String: Int], targets: [String: Int]) -> LiveWorkout {
+        var live = workout()
+        live.exercises = targets.keys.sorted().map { TemplateExercise(name: $0, targetSets: targets[$0]!) }
+        live.sets = logged.flatMap { name, count in
+            (0..<count).map { _ in LoggedSet(exerciseName: name, reps: 8, weightKg: 60) }
+        }
+        return live
+    }
+
+    func testOrdinarySetGetsTheSmallCelebration() {
+        let live = planned(["Bench": 0], targets: ["Bench": 3, "Row": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Bench"), .set)
+    }
+
+    func testSetThatReachesTheTargetFinishesTheExercise() {
+        let live = planned(["Bench": 2], targets: ["Bench": 3, "Row": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Bench"), .exercise)
+    }
+
+    func testSetsPastTheTargetDontCelebrateAgain() {
+        let live = planned(["Bench": 3], targets: ["Bench": 3, "Row": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Bench"), .set)
+    }
+
+    func testLastTargetSetFinishesTheWorkout() {
+        let live = planned(["Bench": 2, "Row": 4], targets: ["Bench": 3, "Row": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Bench"), .workout)
+        XCTAssertEqual(live.celebration(forLogging: "Bench", reachesGoal: true), .workout)
+    }
+
+    func testGoalOutranksFinishingAnExercise() {
+        let live = planned(["Bench": 2], targets: ["Bench": 3, "Row": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Bench", reachesGoal: true), .goal)
+        XCTAssertEqual(live.celebration(forLogging: "Row", reachesGoal: true), .goal)
+    }
+
+    func testExerciseOutsideThePlanIsJustASet() {
+        let live = planned(["Bench": 2], targets: ["Bench": 3])
+        XCTAssertEqual(live.celebration(forLogging: "Curl"), .set)
+    }
 }

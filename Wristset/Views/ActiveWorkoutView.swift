@@ -5,6 +5,7 @@ struct ActiveWorkoutView: View {
 
     @State private var addingExercise = false
     @State private var confirmDiscard = false
+    @State private var bursts: [ConfettiBurst] = []
 
     private var exercises: [TemplateExercise] { store.live?.exercises ?? [] }
     private var session: WorkoutSession { store.live?.session ?? WorkoutSession(name: "") }
@@ -27,7 +28,7 @@ struct ActiveWorkoutView: View {
                 }
                 ForEach(exercises) { ex in
                     ExerciseSection(exercise: ex, sets: session.sets.filter { $0.exerciseName == ex.name },
-                                    onLog: { w, r in store.logSet(exercise: ex.name, reps: r, weightKg: w) },
+                                    onLog: { w, r, from, goal in log(ex, weightKg: w, reps: r, from: from, reachesGoal: goal) },
                                     onDelete: { id in store.removeSet(id) })
                 }
                 Section {
@@ -38,6 +39,10 @@ struct ActiveWorkoutView: View {
             .scrollDismissesKeyboard(.interactively)
             .animation(.snappy, value: session.sets)
             .sensoryFeedback(.success, trigger: session.sets.count) { old, new in new > old }
+            // The bigger moments get a heavier thud on top.
+            .sensoryFeedback(trigger: bursts.last?.id) { _, _ in
+                (bursts.last?.kind ?? .set) > .set ? .impact(weight: .heavy, intensity: 1) : nil
+            }
             .navigationTitle(session.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -65,6 +70,15 @@ struct ActiveWorkoutView: View {
             }
         }
         .tint(Theme.accent)
+        // Over the navigation bar too, so the rain starts at the top of the screen.
+        .overlay { ConfettiLayer(bursts: $bursts).ignoresSafeArea() }
+    }
+
+    private func log(_ exercise: TemplateExercise, weightKg: Double, reps: Int, from origin: CGPoint?,
+                     reachesGoal: Bool) {
+        let kind = store.live?.celebration(forLogging: exercise.name, reachesGoal: reachesGoal) ?? .set
+        store.logSet(exercise: exercise.name, reps: reps, weightKg: weightKg)
+        bursts.append(ConfettiBurst(kind: kind, origin: origin))
     }
 
     private var watchStatus: some View {
@@ -106,12 +120,13 @@ private struct ExerciseSection: View {
     @EnvironmentObject var goals: GoalStore
     let exercise: TemplateExercise
     let sets: [LoggedSet]
-    let onLog: (_ weightKg: Double, _ reps: Int) -> Void
+    let onLog: (_ weightKg: Double, _ reps: Int, _ from: CGPoint?, _ reachesGoal: Bool) -> Void
     let onDelete: (UUID) -> Void
 
     @State private var weight: Double?
     @State private var reps: Int?
     @FocusState private var editingWeight: Bool
+    @State private var logButton = FrameBox()
 
     private var complete: Bool { sets.count >= exercise.targetSets }
 
@@ -153,13 +168,18 @@ private struct ExerciseSection: View {
             Button {
                 // Ending editing first commits a typed weight before it is read.
                 editingWeight = false
-                DispatchQueue.main.async { onLog(store.unit.toKg(weightValue), repsValue) }
+                let origin = logButton.centre
+                DispatchQueue.main.async {
+                    let kg = store.unit.toKg(weightValue)
+                    onLog(kg, repsValue, origin, reachesGoal(kg))
+                }
             } label: {
                 Text("Log Set").font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .buttonBorderShape(.roundedRectangle(radius: 14))
+            .trackFrame(in: logButton)
         } header: {
             Text(exercise.name)
         } footer: {
@@ -167,9 +187,7 @@ private struct ExerciseSection: View {
                 Text("\(sets.count) of \(exercise.targetSets) sets · target \(exercise.targetReps) reps")
                     .foregroundStyle(complete ? .green : .secondary)
                 ForEach(goals.liftGoals(for: exercise.name)) { g in
-                    let p = goals.progress(g, history: store.history)
-                    // Include sets from this workout, which aren't in history yet.
-                    let best = max(p.current, sets.map(\.weightKg).max() ?? 0)
+                    let best = best(for: g)
                     Label(best >= g.target ? "Goal reached: \(store.unit.format(kg: g.target))"
                                            : "Goal \(store.unit.format(kg: g.target)) · best \(store.unit.format(kg: best))",
                           systemImage: "target")
@@ -181,6 +199,16 @@ private struct ExerciseSection: View {
             weight = nil
             reps = nil
         }
+    }
+
+    /// Includes sets from this workout, which aren't in history yet.
+    private func best(for goal: Goal) -> Double {
+        max(goals.progress(goal, history: store.history).current, sets.map(\.weightKg).max() ?? 0)
+    }
+
+    /// True if this weight is the first to reach one of the exercise's goals.
+    private func reachesGoal(_ weightKg: Double) -> Bool {
+        goals.liftGoals(for: exercise.name).contains { best(for: $0) < $0.target && weightKg >= $0.target }
     }
 
     // Defaults follow the last logged set, falling back to the template.

@@ -59,13 +59,13 @@ struct StreakSection: View {
             .opacity(atRisk ? 0.7 : 1)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: atRisk)
             .overlay(alignment: .top) {
-                Image(systemName: "smoke.fill")
-                    .font(.title2)
-                    .foregroundStyle(.secondary)
-                    .offset(y: smoke ? -26 : 0)
-                    .scaleEffect(smoke ? 1.5 : 0.6)
-                    .opacity(smoke || fallingFrom == nil ? 0 : 0.9)
-                    .accessibilityHidden(true)
+                // A puff of grey pixels drifts up as the flame goes out.
+                if smoke, fallingFrom != nil {
+                    PixelConfetti(style: .smoke, count: 18, colors: [.gray, .secondary], shapes: .embers,
+                                  duration: 1.2, origin: CGPoint(x: 50, y: 70), reach: 36)
+                        .frame(width: 100, height: 80)
+                        .offset(y: -60)
+                }
             }
     }
 
@@ -110,13 +110,13 @@ struct StreakSection: View {
 /// The flame and count, for screens without the full card.
 struct StreakChip: View {
     @EnvironmentObject var streak: StreakStore
+    @ScaledMetric(relativeTo: .subheadline) private var flameSize = 13.0
 
     var body: some View {
         if streak.snapshot.current > 0 {
             HStack(spacing: 2) {
-                Image(systemName: "flame.fill")
-                    .foregroundStyle(streak.snapshot.todayActive ? Color.orange : Color.secondary)
-                    .symbolEffect(.bounce, value: streak.snapshot.todayActive)
+                StreakFlame(size: flameSize, lit: streak.snapshot.todayActive)
+                    .modifier(FlamePop(trigger: streak.snapshot.todayActive))
                 Text("\(streak.snapshot.current)")
                     .font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit()
             }
