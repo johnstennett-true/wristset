@@ -69,6 +69,8 @@ targets:
         USDAAPIKey: $(USDA_API_KEY)
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
+        # Imported workout files are copied in, not edited in place.
+        LSSupportsOpeningDocumentsInPlace: false
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLName: net.truelabsllc.wristset
@@ -101,11 +103,14 @@ targets:
     info:
       path: WristsetLiveActivity/Info.plist
       properties:
+        CFBundleDisplayName: Wristset
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.truelabsllc.wristset.liveactivity
+        # Matches the app, which is iPhone only. Left out, the extension declares iPad too.
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
