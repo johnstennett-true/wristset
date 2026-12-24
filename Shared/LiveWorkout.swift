@@ -150,3 +150,14 @@ extension LiveWorkout {
         return finishesExercise ? .exercise : .set
     }
 }
+
+extension LiveWorkout {
+    static let restDuration: TimeInterval = 90
+
+    /// When the rest after the newest set ends, wherever that set was logged. The time may be in the past.
+    /// Nil before the first set, or if the rest after that set was skipped.
+    func restEnd(skipping skipped: UUID? = nil) -> Date? {
+        guard let last = sets.last, last.id != skipped else { return nil }
+        return last.date.addingTimeInterval(Self.restDuration)
+    }
+}

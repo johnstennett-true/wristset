@@ -123,4 +123,42 @@ final class LiveWorkoutTests: XCTestCase {
         let live = planned(["Bench": 2], targets: ["Bench": 3])
         XCTAssertEqual(live.celebration(forLogging: "Curl"), .set)
     }
+
+    // MARK: Rest
+
+    func testNoRestBeforeTheFirstSet() {
+        XCTAssertNil(workout().restEnd())
+    }
+
+    func testRestFollowsTheNewestSetFromEitherDevice() {
+        let watch = workout(sets: [set(10)])
+        var phone = watch
+        phone.sets.append(set(40))
+        XCTAssertEqual(watch.restEnd(), start + 100)
+        XCTAssertEqual(watch.merged(with: phone).restEnd(), start + 130)
+    }
+
+    func testSkippingRestOnlyAppliesToThatSet() {
+        let first = set(10), second = set(40)
+        XCTAssertNil(workout(sets: [first]).restEnd(skipping: first.id))
+        XCTAssertEqual(workout(sets: [first, second]).restEnd(skipping: first.id), start + 130)
+    }
+
+    func testUndoingASetGoesBackToTheRestBeforeIt() {
+        let first = set(10), second = set(40)
+        var live = workout(sets: [first, second])
+        live.removeSet(second.id)
+        XCTAssertEqual(live.restEnd(), start + 100)
+        live.removeSet(first.id)
+        XCTAssertNil(live.restEnd())
+    }
+
+    // MARK: Heart rate
+
+    func testHeartRateIsRoundedAndHiddenOnceItIsOld() {
+        let reading = HeartRate(bpm: 121.6, date: start)
+        XCTAssertEqual(reading.display(at: start), 122)
+        XCTAssertEqual(reading.display(at: start + 59), 122)
+        XCTAssertNil(reading.display(at: start + 60))
+    }
 }
