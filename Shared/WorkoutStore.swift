@@ -72,6 +72,8 @@ final class WorkoutStore: ObservableObject {
     @Published private(set) var streakSummary: StreakSummary?
     /// A finished workout waiting to be celebrated.
     @Published var celebration: WatchCelebration?
+    /// The latest reading in this workout. Nil until there is one, and always nil without permission to read it.
+    @Published private(set) var heartRate: HeartRate?
     #endif
 
     private var database: Database?
@@ -118,6 +120,7 @@ final class WorkoutStore: ObservableObject {
         }
         c.activate()
         #if os(watchOS)
+        health.onHeartRate = { [weak self] in self?.heartRate = $0 }
         recovery = Task {
             if await health.recover(), liveState.current == nil { await health.end(nil) }
         }

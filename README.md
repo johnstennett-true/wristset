@@ -47,7 +47,8 @@ Barcode lookups send the scanned product code to Open Food Facts.
 | **Templates** | Build reusable workouts and sync them to the watch. |
 | **Weekly schedule** | Plan a workout or rest day for each weekday. Today's workout is one tap away on both devices. |
 | **Workout reminders** | An optional notification on planned days, skipped once you've trained. Scheduled on the iPhone, with no server. |
-| **Wrist-first logging** | Digital Crown for weight, +/- for reps, one tap to log, 90s rest timer with haptic. |
+| **Wrist-first logging** | Pages instead of scrolling. The first has the current set: Digital Crown or +/- for weight, +/- for reps, one tap to log. Between sets it shows only the 90s rest timer, with a haptic when it ends. |
+| **Heart rate and duration** | One swipe away during a workout on the Watch. |
 | **History and stats** | Weekly volume chart and month-grouped history. |
 | **Daily streak** | Finish a workout or log food to count the day. Rest days don't break it. Animated celebrations and haptics on both devices. |
 | **Calorie tracker** | Search or scan packaged food barcodes, save foods and ingredient-based meals to My Foods, plan meals by day, and track calories and macros against a daily goal. |
@@ -129,6 +130,7 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 │ Templates · Library  │ ──────────▶ │ Live workout         │
 │ History · Settings   │             │ Crown · Log Set      │
 │                      │ ◀─────────▶ │ Rest timer · Haptic  │
+│                      │             │ Heart rate           │
 │ SQLite               │  sets sync  │                      │
 └──────────────────────┘             └──────────────────────┘
 ```
@@ -154,7 +156,10 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 - **Streak**: the rules are pure functions in `Shared/Streak.swift`. Each item's calendar day and each schedule change
   are saved, so time zones and later edits don't rewrite the past. The iPhone sends the Watch a summary. In debug
   builds, launch with `-streakDemo 30` to preview a celebration.
-- **Apple Health**: permission to save workouts only. Nothing is read.
+- **Watch workout pages**: swipe sideways between the set or rest timer, heart rate and duration, and the controls
+  (undo, finish, discard). The Digital Crown is kept for the weight. Rest follows the newest set, wherever it was logged.
+- **Apple Health**: saves workouts. The Watch also asks to read heart rate, to show it during a workout and keep it with
+  the saved workout. Nothing else is read, and without that permission everything else still works.
 - **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support).
 
 ## Roadmap
@@ -165,7 +170,7 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 - [ ] Per-exercise personal records
 - [ ] iCloud sync
 - [ ] Watch complications
-- [ ] Heart rate
+- [x] Heart rate
 
 ---
 
