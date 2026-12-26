@@ -74,6 +74,8 @@ struct StreakSection: View {
             ("checkmark.circle.fill", "Today's in the books.", .green)
         } else if atRisk {
             ("clock.badge.exclamationmark.fill", "Log food or a workout by midnight to keep it.", .orange)
+        } else if let holiday = Holidays.name(on: snapshot.today) {
+            ("star.fill", "\(holiday). Your streak is safe.", .secondary)
         } else if !snapshot.todayRequired {
             ("moon.fill", "Rest day. Your streak is safe.", .secondary)
         } else if snapshot.current > 0 {

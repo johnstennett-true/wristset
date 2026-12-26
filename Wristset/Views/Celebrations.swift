@@ -29,7 +29,7 @@ struct WeekDots: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Weekday.name(day.weekday))
-                .accessibilityValue(description(day.state))
+                .accessibilityValue(description(day))
             }
         }
     }
@@ -39,15 +39,17 @@ struct WeekDots: View {
         case .done:
             if shown { Image(systemName: "checkmark").foregroundStyle(.white).transition(.scale) }
         case .rest: Image(systemName: "moon.fill").foregroundStyle(.secondary)
+        case .holiday: Image(systemName: "star.fill").foregroundStyle(.secondary)
         case .missed: Image(systemName: "xmark").foregroundStyle(.secondary)
         case .pending, .empty: EmptyView()
         }
     }
 
-    private func description(_ state: DayState) -> String {
-        switch state {
+    private func description(_ day: WeekDayStatus) -> String {
+        switch day.state {
         case .done: "Logged"
         case .rest: "Rest day"
+        case .holiday: Holidays.name(on: day.day) ?? "Holiday"
         case .missed: "Missed"
         case .pending: "Not logged yet"
         case .empty: "No entry"

@@ -40,6 +40,7 @@ private struct DayStrip: View {
 /// The week on the main screen: opens on today, and any day's workout can be started.
 struct ScheduleSection: View {
     @EnvironmentObject var store: WorkoutStore
+    @EnvironmentObject var streak: StreakStore
     @Environment(\.scenePhase) private var scenePhase
     let onEdit: (Int) -> Void
     @State private var today = Weekday.today
@@ -71,6 +72,11 @@ struct ScheduleSection: View {
         selection = today
     }
 
+    /// The holiday on the picked day of this week.
+    private var holiday: String? {
+        streak.snapshot.week.first { $0.weekday == selection }.flatMap { Holidays.name(on: $0.day) }
+    }
+
     private var invitation: some View {
         Button { onEdit(Weekday.ordered[0]) } label: {
             Label {
@@ -88,7 +94,8 @@ struct ScheduleSection: View {
 
     @ViewBuilder private var week: some View {
         DayStrip(selection: $selection, planned: Set(store.schedule.keys), today: today)
-        let dayName = selection == today ? "Today" : Weekday.name(selection)
+        let dayName = [selection == today ? "Today" : Weekday.name(selection), holiday]
+            .compactMap { $0 }.joined(separator: " · ")
         if let template = store.template(on: selection) {
             Button { store.start(template) } label: {
                 HStack(spacing: 12) {
