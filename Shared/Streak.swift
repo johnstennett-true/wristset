@@ -10,7 +10,7 @@ struct ScheduleEra: Equatable {
 }
 
 enum DayState: Equatable {
-    case done, rest, missed, pending
+    case done, rest, holiday, missed, pending
     /// Not reached yet, or before the first thing ever logged.
     case empty
 }
@@ -31,7 +31,7 @@ struct BrokenRun: Equatable {
 }
 
 struct StreakSnapshot: Equatable {
-    /// Days logged in the current run. Rest days neither add to it nor break it.
+    /// Days logged in the current run. Rest days and holidays neither add to it nor break it.
     var current = 0
     var best = 0
     var runStart: Int?
@@ -82,14 +82,18 @@ enum Streak {
         return mask == 0 ? everyDay : mask
     }
 
-    static func isRequired(_ day: Int, mask: Int) -> Bool { mask & 1 << (weekday(day) - 1) != 0 }
+    /// Holidays are never required, whatever is scheduled.
+    static func isRequired(_ day: Int, mask: Int) -> Bool {
+        mask & 1 << (weekday(day) - 1) != 0 && Holidays.name(on: day) == nil
+    }
 
     static func mask(on day: Int, eras: [ScheduleEra]) -> Int {
         (eras.last { $0.from <= day } ?? eras.first)?.required ?? everyDay
     }
 
-    private static func nextRequired(from day: Int, mask: Int) -> Int {
-        (day..<day + 7).first { isRequired($0, mask: mask) } ?? day
+    /// Looks four weeks ahead: a Friday-only schedule can lose both Christmas and New Year's Day.
+    static func nextRequired(from day: Int, mask: Int) -> Int {
+        (day..<day + 28).first { isRequired($0, mask: mask) } ?? day
     }
 
     /// - Parameter eras: sorted by `from`.
@@ -123,6 +127,8 @@ enum Streak {
         s.week = (weekStart..<weekStart + 7).map { day in
             let state: DayState = if active.contains(day) && day <= today {
                 .done
+            } else if Holidays.name(on: day) != nil {
+                .holiday
             } else if day > today || day < (first ?? today) {
                 .empty
             } else if !isRequired(day, mask: mask(on: day, eras: eras)) {
@@ -216,7 +222,7 @@ struct StreakSummary: Codable, Equatable {
         var next = self
         next.count += 1
         next.lastActive = day
-        next.deadline = (day + 1..<day + 8).first { Streak.isRequired($0, mask: required) } ?? day + 1
+        next.deadline = Streak.nextRequired(from: day + 1, mask: required)
         return .extended(next)
     }
 }

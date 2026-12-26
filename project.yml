@@ -148,6 +148,7 @@ targets:
       - Shared/ExerciseCatalog.swift
       - Shared/Goals.swift
       - Shared/HeartRate.swift
+      - Shared/Holidays.swift
       - Shared/LiveWorkout.swift
       - Shared/Models.swift
       - Shared/Nutrition.swift

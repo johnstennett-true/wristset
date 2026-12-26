@@ -50,7 +50,7 @@ Barcode lookups send the scanned product code to Open Food Facts.
 | **Wrist-first logging** | Pages instead of scrolling. The first has the current set: Digital Crown or +/- for weight, +/- for reps, one tap to log. Between sets it shows only the 90s rest timer, with a haptic when it ends. |
 | **Heart rate and duration** | One swipe away during a workout on the Watch. |
 | **History and stats** | Weekly volume chart and month-grouped history. |
-| **Daily streak** | Finish a workout or log food to count the day. Rest days don't break it. Animated celebrations and haptics on both devices. |
+| **Daily streak** | Finish a workout or log food to count the day. Rest days and US federal holidays don't break it. Animated celebrations and haptics on both devices. |
 | **Calorie tracker** | Search or scan packaged food barcodes, save foods and ingredient-based meals to My Foods, plan meals by day, and track calories and macros against a daily goal. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
@@ -154,8 +154,9 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
 - **Live workouts**: starting on the iPhone opens the same workout on the Watch (`startWatchApp`). Merge rules
   are in `Shared/LiveWorkout.swift`; data travels over HealthKit workout mirroring and WatchConnectivity.
 - **Streak**: the rules are pure functions in `Shared/Streak.swift`. Each item's calendar day and each schedule change
-  are saved, so time zones and later edits don't rewrite the past. The iPhone sends the Watch a summary. In debug
-  builds, launch with `-streakDemo 30` to preview a celebration.
+  are saved, so time zones and later edits don't rewrite the past. Holidays come from `Shared/Holidays.swift` and act
+  like rest days: they never break a streak, and only count if something is logged. The iPhone sends the Watch a
+  summary. In debug builds, launch with `-streakDemo 30` to preview a celebration.
 - **Watch workout pages**: swipe sideways between the set or rest timer, heart rate and duration, and the controls
   (undo, finish, discard). The Digital Crown is kept for the weight. Rest follows the newest set, wherever it was logged.
 - **Apple Health**: saves workouts. The Watch also asks to read heart rate, to show it during a workout and keep it with
