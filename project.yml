@@ -67,6 +67,7 @@ targets:
         NSCameraUsageDescription: Scan a food barcode to look up its nutrition information.
         CFBundleDisplayName: Wristset
         USDAAPIKey: $(USDA_API_KEY)
+        AgentServerHost: $(AGENT_SERVER_HOST)
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         # Imported workout files are copied in, not edited in place.
@@ -143,6 +144,10 @@ targets:
     platform: iOS
     sources:
       - WristsetTests
+      # The server's tests read the same file, so the two sides can't drift apart.
+      - path: server/test/export.json
+        buildPhase: resources
+      - Wristset/AgentExport.swift
       - Wristset/FoodSearch.swift
       - Shared/Database.swift
       - Shared/ExerciseCatalog.swift

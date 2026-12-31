@@ -1,0 +1,42 @@
+{
+  "wristsetExport": 1,
+  "exportedAt": "2026-12-30T18:00:00Z",
+  "timeZone": "America/Chicago",
+  "unit": "lb",
+  "streak": { "current": 3, "best": 12 },
+  "workouts": [
+    {
+      "name": "Push Day",
+      "start": "2026-12-30T03:30:00Z",
+      "end": "2026-12-30T04:15:00Z",
+      "sets": [
+        { "exercise": "Bench Press", "reps": 5, "weightKg": 80 },
+        { "exercise": "Bench Press", "reps": 3, "weightKg": 85 },
+        { "exercise": "Push-Up", "reps": 20, "weightKg": 0 }
+      ]
+    },
+    {
+      "name": "Full Body A",
+      "start": "2026-12-26T16:00:00Z",
+      "end": "2026-12-26T17:00:00Z",
+      "sets": [
+        { "exercise": "Back Squat", "reps": 5, "weightKg": 100 },
+        { "exercise": "Bench Press", "reps": 8, "weightKg": 77.5 }
+      ]
+    }
+  ],
+  "templates": [
+    { "name": "Push Day", "exercises": [{ "name": "Bench Press", "sets": 4, "reps": 6, "weightKg": 80 }] }
+  ],
+  "schedule": [{ "weekday": 3, "template": "Push Day" }],
+  "goals": [
+    { "kind": "lift", "name": "Bench Press", "target": 100, "current": 85 },
+    { "kind": "custom", "name": "Run", "target": 10, "current": 4, "unit": "km" },
+    { "kind": "protein", "name": "Daily Protein", "target": 150, "current": 40 }
+  ],
+  "weighIns": [{ "at": "2026-12-29T13:00:00Z", "kg": 76.2 }],
+  "food": [
+    { "at": "2026-12-30T14:00:00Z", "meal": "breakfast", "name": "Eggs", "servings": 2, "calories": 140, "protein": 12, "carbs": 1, "fat": 10 },
+    { "at": "2026-12-30T02:00:00Z", "meal": "dinner", "name": "Rice", "servings": 1, "calories": 200, "protein": 4, "carbs": 45, "fat": 0.5 }
+  ]
+}

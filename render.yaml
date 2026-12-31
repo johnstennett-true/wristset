@@ -1,0 +1,17 @@
+# The Wristset server (see server/README.md). Nothing is created until someone adds this as a Blueprint in Render.
+services:
+  - type: web
+    name: wristset-server
+    runtime: node
+    plan: starter
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_PATH
+        value: /var/data/wristset.sqlite
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1

@@ -13,13 +13,30 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     private var reminders: AnyCancellable?
     private var widgetSnapshots: AnyCancellable?
     let streak: StreakStore
+    let agents: AgentAccess
+    private var agentUpdates: Set<AnyCancellable> = []
 
     override init() {
         let nutrition = NutritionStore()
         self.nutrition = nutrition
-        self.goals = GoalStore(nutrition: nutrition)
-        self.streak = StreakStore(store: store, nutrition: nutrition)
+        let goals = GoalStore(nutrition: nutrition)
+        self.goals = goals
+        let streak = StreakStore(store: store, nutrition: nutrition)
+        self.streak = streak
+        self.agents = AgentAccess { [store] sharesFood in
+            AgentExport.make(
+                history: store.history,
+                templates: store.templates,
+                schedule: store.schedule,
+                goals: goals.goals,
+                current: { goals.progress($0, history: store.history).current },
+                streak: streak.snapshot,
+                unit: store.unit,
+                body: sharesFood ? (weighIns: goals.weighIns, food: nutrition.entries) : nil
+            )
+        }
         super.init()
+        keepAgentsCurrent()
         keepRemindersCurrent()
         keepWidgetSnapshotsCurrent()
     }
@@ -41,6 +58,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             .sink { schedule, templates, history, _ in
                 ReminderScheduler.refresh(schedule: schedule, templates: templates, history: history)
             }
+    }
+
+    /// Sends a new copy to the server after a change, if the user shares with AI agents.
+    private func keepAgentsCurrent() {
+        let changes: [AnyPublisher<Void, Never>] = [
+            store.$history.map { _ in }.eraseToAnyPublisher(),
+            store.$templates.map { _ in }.eraseToAnyPublisher(),
+            store.$schedule.map { _ in }.eraseToAnyPublisher(),
+            store.$unit.map { _ in }.eraseToAnyPublisher(),
+            goals.$goals.map { _ in }.eraseToAnyPublisher(),
+            goals.$weighIns.map { _ in }.eraseToAnyPublisher(),
+            nutrition.$entries.map { _ in }.eraseToAnyPublisher(),
+            streak.$snapshot.map { _ in }.eraseToAnyPublisher(),
+            NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+                .map { _ in }.eraseToAnyPublisher(),
+        ]
+        Publishers.MergeMany(changes)
+            .debounce(for: .seconds(5), scheduler: DispatchQueue.main)
+            .merge(with: NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+                .map { _ in })
+            .sink { [agents] in Task { await agents.update() } }
+            .store(in: &agentUpdates)
     }
 
     private func keepWidgetSnapshotsCurrent() {
@@ -91,6 +130,7 @@ struct WristsetApp: App {
                 .environmentObject(delegate.nutrition)
                 .environmentObject(delegate.goals)
                 .environmentObject(delegate.streak)
+                .environmentObject(delegate.agents)
         }
     }
 }

@@ -4,6 +4,7 @@ import UserNotifications
 struct SettingsView: View {
     @EnvironmentObject var store: WorkoutStore
     @EnvironmentObject var nutrition: NutritionStore
+    @EnvironmentObject var agents: AgentAccess
     @AppStorage("appearance") private var appearance = Appearance.system
     @AppStorage(ReminderScheduler.enabledKey) private var remindersOn = false
     @AppStorage(ReminderScheduler.minutesKey) private var reminderMinutes = ReminderScheduler.defaultMinutes
@@ -23,12 +24,21 @@ struct SettingsView: View {
                     }
                 }
                 remindersSection
+                if AgentAccess.host != nil {
+                    Section {
+                        NavigationLink {
+                            AgentAccessView()
+                        } label: {
+                            LabeledContent("AI Agents", value: agents.isOn ? "Sharing" : "Off")
+                        }
+                    }
+                }
                 Section {
                     LabeledContent("Daily Calories", value: "\(nutrition.calorieGoal.formatted()) kcal")
                 } header: {
                     Text("Nutrition")
                 } footer: {
-                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses USDA branded and survey foods, with Open Food Facts as a backup. Search terms and scanned product barcodes are sent to those databases; no other health data is shared.")
+                    Text("Change calorie, protein and other targets in the Goals tab. Food search uses USDA branded and survey foods, with Open Food Facts as a backup. Search terms and scanned product barcodes are sent to those databases, and nothing else is.")
                 }
             }
             .navigationTitle("Settings")

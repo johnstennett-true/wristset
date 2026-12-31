@@ -32,7 +32,8 @@
 
 Wristset is a native workout logger for iPhone and Apple Watch. Build templates, start a workout on your
 phone, and it opens on your watch so you can log sets without touching your phone. Everything is stored
-on-device. No account, no cloud, no third-party SDKs. Optional food searches send the text you type to
+on-device, and there is no account. If you choose to share with AI agents, a copy goes to the
+[Wristset server](server/README.md) until you turn sharing off. Optional food searches send the text you type to
 [USDA FoodData Central](https://fdc.nal.usda.gov) or, as a backup, [Open Food Facts](https://world.openfoodfacts.org).
 Barcode lookups send the scanned product code to Open Food Facts.
 
@@ -52,6 +53,7 @@ Barcode lookups send the scanned product code to Open Food Facts.
 | **History and stats** | Weekly volume chart and month-grouped history. |
 | **Daily streak** | Finish a workout or log food to count the day. Rest days and US federal holidays don't break it. Animated celebrations and haptics on both devices. |
 | **Calorie tracker** | Search or scan packaged food barcodes, save foods and ingredient-based meals to My Foods, plan meals by day, and track calories and macros against a daily goal. |
+| **AI agents** | Optional and off by default. Let Claude or another MCP agent read your workouts, and food and body weight if you add them. |
 | **Apple look and feel** | System lists, SF Symbols, light and dark mode, Razorback cardinal accent. |
 
 ## Build
@@ -161,6 +163,8 @@ Follows Apple's system look: standard lists, system colors, SF Symbols, and ligh
   (undo, finish, discard). The Digital Crown is kept for the weight. Rest follows the newest set, wherever it was logged.
 - **Apple Health**: saves workouts. The Watch also asks to read heart rate, to show it during a workout and keep it with
   the saved workout. Nothing else is read, and without that permission everything else still works.
+- **AI agents**: with sharing on, the iPhone sends a copy of its data to an MCP server (`Wristset/AgentAccess.swift`,
+  [`server/`](server/README.md)). The feature is hidden until `AGENT_SERVER_HOST` is set in `Config/Wristset.xcconfig`.
 - **Storage**: SQLite (`Shared/Database.swift`, `wristset.sqlite` in Application Support).
 
 ## Roadmap
